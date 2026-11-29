@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中国象棋 iPad 控制器 · 固件安装 | Robbie IoT Lab</title>
+<meta name="description" content="ESP32-S3 蓝牙 BLE + USB HID 中国象棋 iPad 控制器 · 网页一键刷机">
+<script type="module" src="https://unpkg.com/esp-web-tools@10.1.1/dist/web/install-button.js?module"></script>
+<style>
+  :root {
+    --paper: #F3F1EA;
+    --card: #FFFFFF;
+    --ink: #121212;
+    --ink-2: #4A4A47;
+    --ink-3: #6E6D68;
+    --rule: #DEDBD1;
+    --red: #C4161C;
+    --red-dark: #9E1116;
+    --ok: #1F6F43;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #141413; --card: #1D1D1B; --ink: #F1EFE8; --ink-2: #C9C6BC; --ink-3: #9B988F;
+      --rule: #34332F; --red: #E5484D; --red-dark: #C4161C; --ok: #4CC38A;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); line-height: 1.65; }
+  a { color: var(--red); text-underline-offset: 3px; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  header.top { border-bottom: 1px solid var(--rule); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; color: var(--ink); }
+  .mark { width: 22px; height: 22px; background: var(--ink); position: relative; }
+  .mark::after { content: ""; position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; background: var(--red); }
+  .ver { font-family: var(--mono); font-size: 13px; color: var(--ink-2); border: 1px solid var(--rule); padding: 3px 10px; }
+  .hero { padding: 52px 0 36px; border-bottom: 1px solid var(--rule); }
+  .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 2px; color: var(--red); margin: 0 0 12px; }
+  h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.2; margin: 0 0 14px; }
+  .lead { font-size: 16.5px; color: var(--ink-2); margin: 0 0 28px; max-width: 42em; }
+  .install { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+  .btn {
+    appearance: none; border: 0; cursor: pointer; font: inherit; font-weight: 700; font-size: 16px;
+    background: var(--red); color: #fff; padding: 14px 28px; min-height: 48px;
+    display: inline-flex; align-items: center; gap: 10px; border-radius: 6px;
+  }
+  .btn:hover { background: var(--red-dark); }
+  .btn-ghost {
+    display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px;
+    border: 1px solid var(--rule); border-radius: 6px; text-decoration: none;
+    color: var(--ink); font-weight: 600; font-size: 15px; background: var(--card);
+  }
+  .btn-ghost:hover { border-color: var(--red); color: var(--red); }
+  .env { font-size: 14px; color: var(--ink-2); display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+  .env.ok .dot { background: var(--ok); }
+  .env.bad .dot { background: var(--red); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; padding: 36px 0 56px; }
+  .card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 22px; }
+  .card h2 { font-size: 17px; margin: 0 0 10px; }
+  .card ol, .card ul { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 14.5px; }
+  .card li { margin-bottom: 6px; }
+  code { font-family: var(--mono); font-size: 13px; background: var(--paper); padding: 1px 5px; border-radius: 4px; }
+  footer { border-top: 1px solid var(--rule); padding: 20px 0 40px; font-size: 13.5px; color: var(--ink-3); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Robbie IoT Lab</a>
+    <span class="ver">ESP32-S3 · v1.0.0</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow">ESP32-S3 · BLE + USB HID</p>
+    <h1>中国象棋 iPad 控制器</h1>
+    <p class="lead">单 Type-C 口 ESP32-S3 固件：插在 iPad 上模拟原生 USB 绝对坐标鼠标，同时通过低功耗蓝牙（BLE <code>Xiangqi-HID</code>）与 <strong>chess.huwenhou.com</strong> 直连，免切 Wi-Fi 即可同步精准落子。</p>
+
+    <div class="install">
+      <esp-web-install-button manifest="./manifest.json">
+        <button slot="activate" class="btn">⚡ 一键刷入 ESP32-S3 固件</button>
+        <span slot="unsupported">当前浏览器不支持 Web Serial，请使用 Chrome 或 Edge 打开本页。</span>
+        <span slot="not-allowed">需要 HTTPS 环境才能使用网页刷机。</span>
+      </esp-web-install-button>
+      <a class="btn-ghost" href="https://chess.huwenhou.com" target="_blank" rel="noopener">♟ 打开中国象棋网页</a>
+      <a class="btn-ghost" href="./esp32s3_xiangqi_hid.ino" download>⬇ 下载 .ino 源码</a>
+    </div>
+
+    <div class="env" id="envCheck"><span class="dot"></span><span>正在检查浏览器 Web Serial 支持…</span></div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>1. 刷机前准备（单 Type-C 口）</h2>
+      <ol>
+        <li>使用支持数据传输的 Type-C 线连接 ESP32-S3 与电脑。</li>
+        <li>若板子之前已刷过 HID 固件，请先<strong>按住 <code>BOOT</code> 键不放 → 插线（或点按 <code>RST</code>）→ 松开 <code>BOOT</code></strong> 进入下载模式。</li>
+        <li>点击上方红色按钮，在弹窗中选择对应 COM 串口，等待 10 秒即可完成刷入。</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>2. 连接 iPad 与网页使用</h2>
+      <ol>
+        <li>刷机完成后拔下数据线，直接将 ESP32-S3 插到 <strong>iPad</strong> 的 Type-C 口。</li>
+        <li>电脑浏览器打开 <a href="https://chess.huwenhou.com" target="_blank" rel="noopener">chess.huwenhou.com</a>，点击右侧「🔗 连接蓝牙」并选择 <code>Xiangqi-HID</code>。</li>
+        <li>iPad 开启「辅助触控」即可响应绝对坐标精准点击，已内置 9×10 棋盘校准坐标。</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>3. 硬件与技术参数</h2>
+      <ul>
+        <li>芯片要求：<strong>ESP32-S3</strong>（需原生 USB-OTG）</li>
+        <li>蓝牙名称：<code>Xiangqi-HID</code>（Nordic UART BLE）</li>
+        <li>USB 模式：TinyUSB 绝对坐标 HID 指针（0～10000）</li>
+        <li>默认棋盘标定：<code>(3664, 1376)</code> → <code>(8083, 8536)</code></li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>Robbie IoT Lab · ESP32S3-XIANGQI-HID</span>
+  <a href="/">← 返回实验室首页</a>
+</footer>
+
+<script>
+  const env = document.getElementById('envCheck');
+  if ('serial' in navigator) {
+    env.className = 'env ok';
+    env.innerHTML = '<span class="dot"></span><span>浏览器支持 Web Serial，可直接插线一键刷机。</span>';
+  } else {
+    env.className = 'env bad';
+    env.innerHTML = '<span class="dot"></span><span>当前浏览器不支持 Web Serial，请切换至桌面版 Chrome 或 Edge。</span>';
+  }
+</script>
+</body>
+</html>

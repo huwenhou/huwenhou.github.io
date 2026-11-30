@@ -70,15 +70,15 @@
 <header class="top">
   <div class="wrap">
     <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Robbie IoT Lab</a>
-    <span class="ver">ESP32-S3 / C3 · v1.1.0</span>
+    <span class="ver">ESP32-S3 / C3 · v1.1.1</span>
   </div>
 </header>
 
 <main class="wrap">
   <section class="hero">
-    <p class="eyebrow">ESP32-S3 (USB-HID) · XIAO ESP32-C3 (BLE-HID)</p>
+    <p class="eyebrow">ESP32-S3 (USB-HID) · XIAO ESP32-C3 (双路纯蓝牙 BLE)</p>
     <h1>中国象棋 iPad 控制器</h1>
-    <p class="lead">支持双芯片自动识别一键刷机：<strong>ESP32-S3</strong> 插在 iPad 上模拟有线 USB 绝对坐标鼠标（蓝牙连电脑）；<strong>Seeed XIAO ESP32-C3</strong> 插在电脑上（Web Serial 串口通信），通过低功耗蓝牙鼠标（<code>Xiangqi-C3-Mouse</code>）无线控制 iPad，iPad 端零连线！</p>
+    <p class="lead">支持双芯片自动识别一键刷机：<strong>ESP32-S3</strong> 插在 iPad 上模拟有线 USB 鼠标（蓝牙连电脑）；<strong>Seeed XIAO ESP32-C3</strong> 全无线双路蓝牙——任意 USB 供电即可同时蓝牙连 iPad（<code>Xiangqi-HID-C3</code> 鼠标）与电脑网页（<code>chess.huwenhou.com</code> 蓝牙直连）！</p>
 
     <div class="install">
       <esp-web-install-button manifest="./manifest.json">
@@ -107,8 +107,8 @@
     <div class="card">
       <h2>2. 两种板子连接方式</h2>
       <ol>
-        <li><strong>ESP32-S3-Zero</strong>：插到 <strong>iPad</strong> Type-C 口；电脑打开 chess.huwenhou.com 点「🔗 蓝牙(S3)」选 <code>Xiangqi-HID</code>。</li>
-        <li><strong>Seeed XIAO ESP32-C3</strong>：直接插在 <strong>电脑 / Mac mini</strong> 上；iPad「设置 → 蓝牙」配对 <code>Xiangqi-C3-Mouse</code>；网页点「🔌 串口(C3)」选中端口即可（iPad 零连线）。</li>
+        <li><strong>ESP32-S3-Zero</strong>：插到 <strong>iPad</strong> Type-C 口；电脑打开 chess.huwenhou.com 点「🔗 连接蓝牙」选 <code>Xiangqi-HID</code>。</li>
+        <li><strong>Seeed XIAO ESP32-C3（全无线双蓝牙）</strong>：任意 USB 口供电即可；iPad「设置 → 蓝牙」配对 <code>Xiangqi-HID-C3</code>，电脑网页点「🔗 连接蓝牙」同样选 <code>Xiangqi-HID-C3</code>！</li>
         <li>两种模式均需在 iPad 开启「辅助功能 → 触控 → 辅助触控」。</li>
       </ol>
     </div>
@@ -117,8 +117,8 @@
       <h2>3. 硬件与技术参数</h2>
       <ul>
         <li>支持芯片：<strong>ESP32-S3</strong> &amp; <strong>Seeed XIAO ESP32-C3</strong></li>
-        <li>S3 蓝牙名：<code>Xiangqi-HID</code>（连电脑）</li>
-        <li>C3 蓝牙名：<code>Xiangqi-C3-Mouse</code>（连 iPad，串口 115200 连电脑）</li>
+        <li>S3 蓝牙名：<code>Xiangqi-HID</code>（连电脑 + USB 连 iPad）</li>
+        <li>C3 蓝牙名：<code>Xiangqi-HID-C3</code>（双路 BLE 同时连 iPad 与电脑）</li>
         <li>默认棋盘标定：<code>(3664, 1376)</code> → <code>(8083, 8536)</code></li>
       </ul>
     </div>

@@ -1,19 +1,11 @@
 /*
- * Seeed Studio XIAO ESP32-C3 · 蓝牙鼠标 (BLE HID) + 电脑 USB 串口象棋控制器
- * =========================================================================
- * 硬件说明：
- *   ESP32-C3 无原生 USB-OTG（无法当有线 USB 鼠标），因此采用更优雅的无线方案：
- *   1. XIAO ESP32-C3 直接插在【电脑 / Mac mini】的 USB 口上（供电 + Web Serial 通信，无需切 Wi-Fi）
- *   2. XIAO ESP32-C3 通过【低功耗蓝牙鼠标 (BLE HID)】直接配对连接【iPad】（iPad 端零连线！）
- *   3. 在 iPad「设置 → 蓝牙」配对 "Xiangqi-C3-Mouse"，并开启「辅助触控」即可精准绝对坐标落子。
- *
- * 串口指令 (115200 baud, 以换行符 \n 结尾):
- *   M fr fc tr tc  -> 点击起点(fr,fc) -> 延时240ms -> 点击终点(tr,tc) (iPad屏幕视角 0..9行, 0..8列)
- *   T r c          -> 单点棋盘格(r,c)
- *   P x y          -> 单点归一化坐标(0..10000)
- *   C x0 y0 x1 y1  -> 修改校准坐标
- *   R              -> 恢复默认截图精准坐标 (3664,1376 -> 8083,8536)
- *   S              -> 查询状态
+ * Seeed Studio XIAO ESP32-C3 · 双路低功耗蓝牙 (BLE HID 鼠标连 iPad + BLE UART 连电脑网页)
+ * ====================================================================================
+ * 特点：全无线！只需给 XIAO ESP32-C3 任意 USB 口供电（插充电头/充电宝/电脑/iPad 均可）：
+ *  1. 蓝牙通道 A (BLE HID 绝对鼠标)：iPad「设置 → 蓝牙」配对 "Xiangqi-HID-C3"（开启辅助触控）
+ *  2. 蓝牙通道 B (Nordic UART BLE)：电脑 Chrome/Edge 打开 chess.huwenhou.com 点「🔗 连接蓝牙」选 "Xiangqi-HID-C3"
+ *  3. 支持双主机同时在线：第一个设备连上后自动继续广播，供第二个设备连接！
+ *  4. 同时保留 USB 串口 115200 指令兼容，方便调试。
  */
 
 #include <Arduino.h>
@@ -27,7 +19,12 @@
 
 #define REPORT_ID_ABS_MOUSE 1
 
-// 标准 HID 绝对坐标鼠标描述符 (0..10000, iPadOS 辅助触控 1:1 精准对应)
+// Nordic UART Service UUID (与 chess.huwenhou.com Web Bluetooth 完全一致)
+#define UART_SERVICE_UUID "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+#define UART_CHAR_RX_UUID "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+#define UART_CHAR_TX_UUID "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+
+// 标准 HID 绝对坐标鼠标描述符 (0..10000)
 static const uint8_t hid_report_map[] = {
   0x05, 0x01,        // Usage Page (Generic Desktop)
   0x09, 0x02,        // Usage (Mouse)
@@ -64,10 +61,16 @@ typedef struct __attribute__((packed)) {
   uint16_t y;
 } AbsMouseReport;
 
+BLEServer *pServer = nullptr;
 BLEHIDDevice *hid = nullptr;
 BLECharacteristic *inputMouse = nullptr;
-volatile bool ipadConnected = false;
+BLECharacteristic *pTxChar = nullptr;
+
+volatile int connCount = 0;
 volatile bool needRestartAdv = false;
+
+String pendingCmd = "";
+portMUX_TYPE cmdMux = portMUX_INITIALIZER_UNLOCKED;
 
 Preferences prefs;
 
@@ -109,8 +112,15 @@ void saveConfig() {
   prefs.end();
 }
 
+void notifyBLE(const String &msg) {
+  if (connCount > 0 && pTxChar) {
+    pTxChar->setValue(msg.c_str());
+    pTxChar->notify();
+  }
+}
+
 void sendAbsReport(uint16_t x, uint16_t y, uint8_t buttons) {
-  if (!ipadConnected || !inputMouse) return;
+  if (connCount <= 0 || !inputMouse) return;
   AbsMouseReport r = {
     buttons,
     (uint16_t)constrain(x, 0, 10000),
@@ -134,20 +144,37 @@ void gridToXY(int row, int col, int &outX, int &outY) {
   outY = cfg.y0 + (int)round((cfg.y1 - cfg.y0) * (row / 9.0));
 }
 
-class HidServerCB : public BLEServerCallbacks {
+class DualServerCB : public BLEServerCallbacks {
   void onConnect(BLEServer *s) override {
-    ipadConnected = true;
-    Serial.println("[BLE-HID] iPad connected!");
+    connCount = s->getConnectedCount();
+    Serial.printf("[BLE] Connected! Total centrals = %d\n", connCount);
+    // 关键：支持 iPad + 电脑双连接！未满 2 台设备时自动继续广播
+    if (connCount < 2) {
+      needRestartAdv = true;
+    }
   }
   void onDisconnect(BLEServer *s) override {
-    ipadConnected = false;
+    connCount = s->getConnectedCount();
+    Serial.printf("[BLE] Disconnected. Remaining centrals = %d\n", connCount);
     needRestartAdv = true;
-    Serial.println("[BLE-HID] iPad disconnected.");
+  }
+};
+
+class UartRxCB : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *pChar) override {
+    String val = pChar->getValue();
+    val.trim();
+    if (val.length() > 0) {
+      portENTER_CRITICAL(&cmdMux);
+      pendingCmd = val;
+      portEXIT_CRITICAL(&cmdMux);
+    }
   }
 };
 
 void processCommand(const String &cmd) {
   if (cmd.length() == 0) return;
+  Serial.printf("[CMD] %s\n", cmd.c_str());
   char type = cmd.charAt(0);
   if (type == 'M' || type == 'm') {
     int fr = 0, fc = 0, tr = 0, tc = 0;
@@ -160,7 +187,7 @@ void processCommand(const String &cmd) {
       bleAbsTap(fx, fy);
       delay(constrain(cfg.delayMs, 80, 1200));
       bleAbsTap(tx, ty);
-      Serial.println("OK M");
+      notifyBLE("OK M");
     }
   } else if (type == 'T' || type == 't') {
     int r = 0, c = 0;
@@ -168,28 +195,30 @@ void processCommand(const String &cmd) {
       int x, y;
       gridToXY(constrain(r, 0, 9), constrain(c, 0, 8), x, y);
       bleAbsTap(x, y);
-      Serial.println("OK T");
+      notifyBLE("OK T");
     }
   } else if (type == 'P' || type == 'p') {
     int x = 0, y = 0;
     if (sscanf(cmd.c_str() + 1, "%d %d", &x, &y) == 2) {
       bleAbsTap(constrain(x, 0, 10000), constrain(y, 0, 10000));
-      Serial.println("OK P");
+      notifyBLE("OK P");
     }
   } else if (type == 'C' || type == 'c') {
     int x0, y0, x1, y1;
     if (sscanf(cmd.c_str() + 1, "%d %d %d %d", &x0, &y0, &x1, &y1) == 4) {
       cfg.x0 = x0; cfg.y0 = y0; cfg.x1 = x1; cfg.y1 = y1;
       saveConfig();
-      Serial.println("OK C");
+      notifyBLE("OK C");
     }
   } else if (type == 'R' || type == 'r') {
     cfg.x0 = DEF_X0; cfg.y0 = DEF_Y0; cfg.x1 = DEF_X1; cfg.y1 = DEF_Y1;
     cfg.delayMs = DEF_DELAY;
     saveConfig();
-    Serial.println("OK R");
+    notifyBLE("OK R");
   } else if (type == 'S' || type == 's') {
-    Serial.printf("ST C3 ipad=%d %d %d %d %d %d\n", ipadConnected ? 1 : 0, cfg.x0, cfg.y0, cfg.x1, cfg.y1, cfg.delayMs);
+    char buf[96];
+    snprintf(buf, sizeof(buf), "ST C3 conn=%d %d %d %d %d %d", connCount, cfg.x0, cfg.y0, cfg.x1, cfg.y1, cfg.delayMs);
+    notifyBLE(String(buf));
   }
 }
 
@@ -198,14 +227,14 @@ void setup() {
   loadConfig();
   saveConfig();
 
-  // 启动 BLE HID 蓝牙鼠标服务（供 iPad 直接在「设置 → 蓝牙」中配对）
-  BLEDevice::init("Xiangqi-C3-Mouse");
-  BLEServer *pServer = BLEDevice::createServer();
-  pServer->setCallbacks(new HidServerCB());
+  // 1. 初始化 BLE 服务器（名称前缀 Xiangqi，chess.huwenhou.com 网页自动识别）
+  BLEDevice::init("Xiangqi-HID-C3");
+  pServer = BLEDevice::createServer();
+  pServer->setCallbacks(new DualServerCB());
 
+  // 2. 服务 A：BLE HID 绝对坐标鼠标（给 iPad 蓝牙配对）
   hid = new BLEHIDDevice(pServer);
   inputMouse = hid->inputReport(REPORT_ID_ABS_MOUSE);
-
   hid->manufacturer()->setValue("Huwenhou");
   hid->pnp(0x02, 0xe502, 0xa111, 0x0210);
   hid->hidInfo(0x00, 0x01);
@@ -218,13 +247,31 @@ void setup() {
   hid->startServices();
   hid->setBatteryLevel(100);
 
-  BLEAdvertising *pAdv = pServer->getAdvertising();
+  // 3. 服务 B：Nordic UART Service（给电脑 chess.huwenhou.com Web Bluetooth 直连发指令）
+  BLEService *pUart = pServer->createService(UART_SERVICE_UUID);
+  pTxChar = pUart->createCharacteristic(
+    UART_CHAR_TX_UUID,
+    BLECharacteristic::PROPERTY_NOTIFY | BLECharacteristic::PROPERTY_READ
+  );
+  pTxChar->addDescriptor(new BLE2902());
+
+  BLECharacteristic *pRxChar = pUart->createCharacteristic(
+    UART_CHAR_RX_UUID,
+    BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR
+  );
+  pRxChar->setCallbacks(new UartRxCB());
+  pUart->start();
+
+  // 4. 启动广播（同时暴露 HID 鼠标外观与 UART 服务）
+  BLEAdvertising *pAdv = BLEDevice::getAdvertising();
   pAdv->setAppearance(HID_MOUSE);
   pAdv->addServiceUUID(hid->hidService()->getUUID());
+  pAdv->addServiceUUID(UART_SERVICE_UUID);
   pAdv->setScanResponse(true);
-  pAdv->start();
+  pAdv->setMinPreferred(0x06);
+  BLEDevice::startAdvertising();
 
-  Serial.println("[READY] Xiangqi-C3-Mouse BLE HID started! Pair on iPad Bluetooth.");
+  Serial.println("[READY] Xiangqi-HID-C3 Dual BLE (iPad HID + PC Web Bluetooth) started!");
 }
 
 String serialBuf = "";
@@ -232,11 +279,24 @@ String serialBuf = "";
 void loop() {
   if (needRestartAdv) {
     needRestartAdv = false;
-    delay(300);
+    delay(250);
     BLEDevice::startAdvertising();
-    Serial.println("[BLE-HID] Advertising restarted");
+    Serial.println("[BLE] Advertising restarted for second host");
   }
 
+  String cmd = "";
+  portENTER_CRITICAL(&cmdMux);
+  if (pendingCmd.length() > 0) {
+    cmd = pendingCmd;
+    pendingCmd = "";
+  }
+  portEXIT_CRITICAL(&cmdMux);
+
+  if (cmd.length() > 0) {
+    processCommand(cmd);
+  }
+
+  // 同时兼容 USB 串口调试指令
   while (Serial.available()) {
     char ch = (char)Serial.read();
     if (ch == '\n' || ch == '\r') {
@@ -249,5 +309,5 @@ void loop() {
       serialBuf += ch;
     }
   }
-  delay(2);
+  delay(4);
 }

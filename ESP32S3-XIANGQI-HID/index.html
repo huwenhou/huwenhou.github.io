@@ -70,24 +70,25 @@
 <header class="top">
   <div class="wrap">
     <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Robbie IoT Lab</a>
-    <span class="ver">ESP32-S3 · v1.0.0</span>
+    <span class="ver">ESP32-S3 / C3 · v1.1.0</span>
   </div>
 </header>
 
 <main class="wrap">
   <section class="hero">
-    <p class="eyebrow">ESP32-S3 · BLE + USB HID</p>
+    <p class="eyebrow">ESP32-S3 (USB-HID) · XIAO ESP32-C3 (BLE-HID)</p>
     <h1>中国象棋 iPad 控制器</h1>
-    <p class="lead">单 Type-C 口 ESP32-S3 固件：插在 iPad 上模拟原生 USB 绝对坐标鼠标，同时通过低功耗蓝牙（BLE <code>Xiangqi-HID</code>）与 <strong>chess.huwenhou.com</strong> 直连，免切 Wi-Fi 即可同步精准落子。</p>
+    <p class="lead">支持双芯片自动识别一键刷机：<strong>ESP32-S3</strong> 插在 iPad 上模拟有线 USB 绝对坐标鼠标（蓝牙连电脑）；<strong>Seeed XIAO ESP32-C3</strong> 插在电脑上（Web Serial 串口通信），通过低功耗蓝牙鼠标（<code>Xiangqi-C3-Mouse</code>）无线控制 iPad，iPad 端零连线！</p>
 
     <div class="install">
       <esp-web-install-button manifest="./manifest.json">
-        <button slot="activate" class="btn">⚡ 一键刷入 ESP32-S3 固件</button>
+        <button slot="activate" class="btn">⚡ 一键刷入固件（自动识别 S3 / C3）</button>
         <span slot="unsupported">当前浏览器不支持 Web Serial，请使用 Chrome 或 Edge 打开本页。</span>
         <span slot="not-allowed">需要 HTTPS 环境才能使用网页刷机。</span>
       </esp-web-install-button>
       <a class="btn-ghost" href="https://chess.huwenhou.com" target="_blank" rel="noopener">♟ 打开中国象棋网页</a>
-      <a class="btn-ghost" href="./esp32s3_xiangqi_hid.ino" download>⬇ 下载 .ino 源码</a>
+      <a class="btn-ghost" href="./esp32s3_xiangqi_hid.ino" download>⬇ S3 源码</a>
+      <a class="btn-ghost" href="./esp32c3_xiangqi_ble_hid.ino" download>⬇ C3 源码</a>
     </div>
 
     <div class="env" id="envCheck"><span class="dot"></span><span>正在检查浏览器 Web Serial 支持…</span></div>
@@ -104,20 +105,20 @@
     </div>
 
     <div class="card">
-      <h2>2. 连接 iPad 与网页使用</h2>
+      <h2>2. 两种板子连接方式</h2>
       <ol>
-        <li>刷机完成后拔下数据线，直接将 ESP32-S3 插到 <strong>iPad</strong> 的 Type-C 口。</li>
-        <li>电脑浏览器打开 <a href="https://chess.huwenhou.com" target="_blank" rel="noopener">chess.huwenhou.com</a>，点击右侧「🔗 连接蓝牙」并选择 <code>Xiangqi-HID</code>。</li>
-        <li>iPad 开启「辅助触控」即可响应绝对坐标精准点击，已内置 9×10 棋盘校准坐标。</li>
+        <li><strong>ESP32-S3-Zero</strong>：插到 <strong>iPad</strong> Type-C 口；电脑打开 chess.huwenhou.com 点「🔗 蓝牙(S3)」选 <code>Xiangqi-HID</code>。</li>
+        <li><strong>Seeed XIAO ESP32-C3</strong>：直接插在 <strong>电脑 / Mac mini</strong> 上；iPad「设置 → 蓝牙」配对 <code>Xiangqi-C3-Mouse</code>；网页点「🔌 串口(C3)」选中端口即可（iPad 零连线）。</li>
+        <li>两种模式均需在 iPad 开启「辅助功能 → 触控 → 辅助触控」。</li>
       </ol>
     </div>
 
     <div class="card">
       <h2>3. 硬件与技术参数</h2>
       <ul>
-        <li>芯片要求：<strong>ESP32-S3</strong>（需原生 USB-OTG）</li>
-        <li>蓝牙名称：<code>Xiangqi-HID</code>（Nordic UART BLE）</li>
-        <li>USB 模式：TinyUSB 绝对坐标 HID 指针（0～10000）</li>
+        <li>支持芯片：<strong>ESP32-S3</strong> &amp; <strong>Seeed XIAO ESP32-C3</strong></li>
+        <li>S3 蓝牙名：<code>Xiangqi-HID</code>（连电脑）</li>
+        <li>C3 蓝牙名：<code>Xiangqi-C3-Mouse</code>（连 iPad，串口 115200 连电脑）</li>
         <li>默认棋盘标定：<code>(3664, 1376)</code> → <code>(8083, 8536)</code></li>
       </ul>
     </div>

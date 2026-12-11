@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardPlotter 100×150 · 自动送纸卡纸写字机 | Robbie IoT Lab</title>
+<meta name="description" content="专为 100×150 mm 标准卡纸打造的桌面自动搓纸平推写字机：左侧底部摩擦搓纸盒 + 分纸挡片、X 轴走纸胶辊、Y 轴 MGN9H 导轨 + Z 轴 MG90S 抬落笔、ESP32-S3 + 双 TMC2209 + DRV8870 4 层主板（EasyEDA Pro DRC=0 / JLCDFM PCB 0 错 0 警）。">
+<style>
+  :root {
+    --bg: #D9D9D4;
+    --panel: #F4F4F1;
+    --card: #FFFFFF;
+    --dark: #2A2A28;
+    --ink: #2A2A28;
+    --ink-2: #55554F;
+    --ink-3: #6B6B64;
+    --rule: #DCDCD6;
+    --key: #F2B705;
+    --key-ink: #2A2A28;
+    --accent: #B82924;
+    --accent-dark: #921F1B;
+    --ok: #1E5A38;
+    --sans: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141413; --panel: #1F1F1D; --card: #262623; --dark: #0E0E0D;
+      --ink: #ECECE7; --ink-2: #BDBDB5; --ink-3: #96968E; --rule: #33332F; --ok: #6CC488;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15.5px; line-height: 1.65; }
+  a { color: inherit; }
+  .board { max-width: 1120px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+  .mod { background: var(--panel); border-radius: 20px; padding: 28px; }
+  .span-12 { grid-column: span 12; }
+  .span-6 { grid-column: span 6; }
+
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 28px; min-height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; text-decoration: none; }
+  .led { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); flex: none; box-shadow: inset 0 -2px 0 rgba(0,0,0,.22); }
+  .badge { font-family: var(--mono); font-size: 12.5px; color: var(--ink-2); border: 1px solid var(--rule); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+
+  .eyebrow { font-family: var(--mono); font-size: 12.5px; font-weight: 700; letter-spacing: 1px; color: var(--accent); margin: 0 0 10px; }
+  h1 { margin: 0 0 12px; font-size: clamp(28px, 3.8vw, 42px); line-height: 1.18; letter-spacing: -.4px; }
+  h2 { margin: 0 0 14px; font-size: 20px; line-height: 1.25; }
+  .lead { margin: 0 0 24px; color: var(--ink-2); max-width: 52em; font-size: 16px; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; min-height: 46px;
+    border-radius: 12px; font-weight: 700; font-size: 15px; text-decoration: none; transition: transform .08s, opacity .15s;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--accent); color: #fff; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
+  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-key { background: var(--key); color: var(--key-ink); box-shadow: inset 0 -3px 0 rgba(0,0,0,.14); }
+  .btn-ghost { background: var(--card); color: var(--ink); border: 1px solid var(--rule); }
+  .btn-ghost:hover { border-color: var(--accent); }
+
+  .specs { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-top: 22px; }
+  .spec { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 14px 16px; }
+  .spec small { display: block; font-size: 12px; color: var(--ink-3); margin-bottom: 4px; }
+  .spec b { font-size: 15px; font-family: var(--mono); }
+
+  .dl-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+  .dl-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--rule); }
+  .dl-list li:last-child { border-bottom: 0; }
+  .dl-list b { font-size: 14.5px; font-family: var(--mono); }
+  .dl-list small { grid-column: 1 / -1; color: var(--ink-3); font-size: 13.5px; }
+  .dl-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; background: var(--dark); color: #F4F4F1; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .dl-btn:hover { background: var(--accent); }
+
+  ul.clean { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 14.5px; }
+  ul.clean li { margin-bottom: 8px; }
+  code { font-family: var(--mono); font-size: 12.5px; background: var(--card); border: 1px solid var(--rule); padding: 1px 6px; border-radius: 5px; }
+
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rule); }
+  th { font-size: 12px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .4px; }
+  td:first-child { font-family: var(--mono); font-weight: 700; white-space: nowrap; }
+
+  .alert { background: color-mix(in srgb, var(--accent) 10%, var(--card)); border-left: 4px solid var(--accent); padding: 12px 16px; border-radius: 8px; font-size: 13.5px; color: var(--ink-2); margin-bottom: 16px; }
+  .ok-pill { display: inline-block; font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); padding: 2px 8px; border-radius: 999px; margin-left: 6px; }
+
+  footer.mod { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 20px 28px; font-size: 14px; color: var(--ink-3); }
+  @media (max-width: 860px) {
+    .span-6 { grid-column: span 12; }
+    .board { padding: 12px; gap: 12px; }
+    .mod { padding: 22px 18px; border-radius: 16px; }
+    .nav { padding: 0 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="board">
+  <header class="mod nav span-12">
+    <a class="brand" href="/"><span class="led" aria-hidden="true"></span>Robbie IoT Lab</a>
+    <span class="badge">CardPlotter 100×150 · V1.1 设计中</span>
+  </header>
+
+  <section class="mod span-12">
+    <p class="eyebrow">100×150 MM 专卡平推写字机 · ESP32-S3 + 双 TMC2209 + DRV8870 · 4 层主板</p>
+    <h1>100×150 卡纸自动送纸写字机（CardPlotter）</h1>
+    <p class="lead">专为 <strong>100×150 mm 标准硬卡纸 / 明信片</strong> 打造的桌面自动批量手写设备。左侧配置大容量垂直堆叠供纸盒与底部摩擦搓纸轮 + 单张分纸挡片，单张送入 X 轴双橡胶走纸辊与压纸滚轮；右侧采用 Y 轴 <strong>MGN9H 精密直线导轨</strong> 与 Z 轴 <strong>MG90S 舵机弹性笔夹</strong>，写完自动平推落入右侧接纸槽，支持无人值守连续手写。</p>
+
+    <div class="actions">
+      <a class="btn btn-primary" href="./3d.html">🧊 全屏整机 3D 交互预览</a>
+      <a class="btn btn-key" href="./pcb-3d.html">🔌 全屏 4 层主板 3D 预览</a>
+      <a class="btn btn-ghost" href="#dfm-files">⬇ 下载 Gerber / BOM / CPL</a>
+      <a class="btn btn-ghost" href="/">← 返回 Robbie IoT Lab</a>
+    </div>
+
+    <div class="specs">
+      <div class="spec"><small>适用纸张规格</small><b>100 × 150 mm 卡纸</b></div>
+      <div class="spec"><small>主控芯片（USB / Wi-Fi OTA）</small><b>ESP32-S3-WROOM-1</b></div>
+      <div class="spec"><small>X/Y 轴静音驱动</small><b>2× TMC2209-LA-T</b></div>
+      <div class="spec"><small>底部搓纸驱动</small><b>DRV8870DDAR 12V</b></div>
+      <div class="spec"><small>供电方案</small><b>USB-C PD 12V / DC5521</b></div>
+      <div class="spec"><small>4 层 PCB 尺寸</small><b>92 × 55.5 × 1.6 mm</b></div>
+    </div>
+  </section>
+
+  <!-- DFM & Manufacturing Files -->
+  <section class="mod span-6" id="dfm-files">
+    <h2>制版与采购文件 <span class="ok-pill">EasyEDA Pro DRC=0 · JLCDFM PCB 0 错 0 警</span></h2>
+    <div class="alert">4 层板已通过 <strong>EasyEDA Pro 原生 DRC = 0</strong> 及 <strong>JLCDFM 全部 35 项 PCB 规则 0 Errors / 0 Warnings</strong> 校验，可直接上传嘉立创打样与贴片。</div>
+    <ul class="dl-list">
+      <li>
+        <b>Gerber_CardPlotter_100x150.zip</b>
+        <a class="dl-btn" href="./files/Gerber_CardPlotter_100x150.zip" download>⬇ Gerber</a>
+        <small>4 层完整制版文件（Top / In1.Cu GND 实心平面含天线净空区 / In2.Cu / Bottom / 0.19mm 矢量丝印 / 0.20mm 过孔钻孔表）</small>
+      </li>
+      <li>
+        <b>BOM_CardPlotter_100x150.csv</b>
+        <a class="dl-btn" href="./files/BOM_CardPlotter_100x150.csv" download>⬇ BOM</a>
+        <small>标准 UTF-8 逗号分隔 JLCPCB/JLCDFM BOM（35 组 / 58 颗元件，已全部核验立创商城 C 编号）</small>
+      </li>
+      <li>
+        <b>PickAndPlace_CardPlotter_100x150.csv</b>
+        <a class="dl-btn" href="./files/PickAndPlace_CardPlotter_100x150.csv" download>⬇ CPL</a>
+        <small>标准贴片坐标文件（58 颗位号与 BOM 100% 一一对应，已校正立创 3D 模型旋转角）</small>
+      </li>
+      <li>
+        <b>procurement_bom.csv</b>
+        <a class="dl-btn" href="./files/procurement_bom.csv" download>⬇ 机械 BOM</a>
+        <small>整机结构件与标准件采购清单（2020 型材、MGN9H 导轨、42 步进电机、搓纸胶辊、光电传感器、五金紧固件）</small>
+      </li>
+      <li>
+        <b>工程规范与固件配置</b>
+        <a class="dl-btn" href="./files/hardware_design_spec.md" target="_blank">📄 硬件规范</a>
+        <small>另附 <a href="./files/procurement_and_machining_guide.md" target="_blank">采购与机加工指南</a> · <a href="./files/config.yaml" download>FluidNC / 固件配置 config.yaml</a></small>
+      </li>
+    </ul>
+  </section>
+
+  <!-- Mechanical & Electrical Highlights -->
+  <section class="mod span-6">
+    <h2>整机机械与硬件亮点</h2>
+    <ul class="clean">
+      <li><strong>底部摩擦搓纸 + 单张分纸门</strong>：左侧料仓可一次叠放 50–100 张 100×150mm 250–350g 卡纸，底部硅胶搓纸轮由 <code>DRV8870</code> 驱动直流减速电机搓出最底层卡片，配合微调间隙分纸挡片防止双张粘连，支持反转退卡。</li>
+      <li><strong>平推走纸 + 精密直线写字</strong>：X 轴采用双 42 步进驱动橡胶主动辊 + 弹簧压纸轮，实现全幅零打滑平推；Y 轴采用 <code>MGN9H</code> 微型直线导轨 + GT2 同步带，支持 <code>TMC2209 StallGuard</code> 无开关回零；Z 轴 <code>MG90S</code> 金属齿舵机带动弹性笔架，兼容中性笔 / 钢笔 / 秀丽笔。</li>
+      <li><strong>双路光电闭环检测</strong>：纸盒底部 <code>TCRT5000</code> 实时监测缺纸自动暂停；进纸缝后方 <code>TCRT5000</code> 精准捕捉纸头进入与纸尾离开，自动对零书写原点。</li>
+      <li><strong>双路 12V 防倒灌供电</strong>：板载 <code>CH224K</code> 自动向 Type-C 充电头诱骗 12V PD，同时保留 <code>DC5521</code> 12V 适配器接口，经双颗 <code>SS54</code> 肖特基防倒灌合路 + <code>SMBJ15A</code> 浪涌保护，板载 <code>TPS54331</code> 降压 5V/3A 专供舵机与逻辑，杜绝舵机抖动导致 ESP32 重启。</li>
+      <li><strong>静音与 Wi-Fi OTA</strong>：双颗板载 <code>TMC2209-LA-T</code> 走单线 UART 动态配置电流与 StealthChop 静音模式，ESP32-S3 原生 USB-C 免串口芯片烧录并支持 Wi-Fi OTA 远程升级。</li>
+    </ul>
+  </section>
+
+  <!-- GPIO Pinout Table -->
+  <section class="mod span-12">
+    <h2>ESP32-S3-WROOM-1 零冲突 GPIO 引脚分配（4 层板 92 × 55.5 × 1.6 mm）</h2>
+    <div class="alert">设计红线：避开内部 Octal PSRAM 引脚（<code>GPIO35/36/37</code>）与 Strapping 脚（<code>GPIO0/3/45/46</code>）；ESP32 板载天线正下方全部 4 层完整挖空禁布铜皮。</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>GPIO</th><th>网络名 (Net)</th><th>连接外设</th><th>电路与布线要点</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>GPIO19 / 20</td><td>USB_DN / USB_DP</td><td>原生 USB-C 16P (J1)</td><td>经 USBLC6-2SC6 ESD 保护，免串口芯片直接烧录与通信</td></tr>
+          <tr><td>GPIO4 / 5</td><td>X_STEP / X_DIR</td><td>TMC2209 #1 (U5 · X 走纸轴)</td><td>UART 地址 00（MS1=GND, MS2=GND），0.11Ω 1206 检流</td></tr>
+          <tr><td>GPIO7 / 15</td><td>Y_STEP / Y_DIR</td><td>TMC2209 #2 (U6 · Y 导轨轴)</td><td>UART 地址 01（MS1=3V3, MS2=GND），驱动 MGN9H 笔架</td></tr>
+          <tr><td>GPIO6 / 16</td><td>STEP_EN / Y_DIAG</td><td>步进使能 / Y 轴无开关回零</td><td>STEP_EN 低有效 + 10kΩ 上拉；Y_DIAG 接 U6 StallGuard</td></tr>
+          <tr><td>GPIO17 / 18</td><td>TMC_TX / TMC_RX</td><td>双 TMC2209 单线 UART</td><td>TX 串 1kΩ 并入 RX 接两颗芯片 PDN_UART 动态调流</td></tr>
+          <tr><td>GPIO9</td><td>SERVO_PWM</td><td>Z 轴 MG90S 抬落笔舵机 (J6)</td><td>50Hz PWM 串 220Ω 限流，独立 5V/3A Buck 供电</td></tr>
+          <tr><td>GPIO10 / 11</td><td>FEED_IN1 / FEED_IN2</td><td>DRV8870 底部搓纸电机 (U7/J5)</td><td>支持正转搓纸、反转退卡，0.5Ω 检流电阻限流约 1.3A</td></tr>
+          <tr><td>GPIO12 / 13</td><td>SENS_HEAD / SENS_EMPTY</td><td>纸头 / 缺纸光电传感器 (J7/J8)</td><td>TCRT5000 反射式光电，检测进纸原点与纸盒余量</td></tr>
+          <tr><td>GPIO14 / 21</td><td>BTN_FEED / BTN_PAUSE</td><td>手动进纸 / 暂停物理按键</td><td>4×3mm 贴片轻触开关 + 10kΩ 上拉，低电平触发</td></tr>
+          <tr><td>GPIO48</td><td>LED_RGB</td><td>WS2812B-2020 状态灯 (LED1)</td><td>指示待机、自动写字、缺纸告警与 OTA 升级状态</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="mod span-12">
+    <span>Robbie IoT Lab · 上海 · CardPlotter 100×150 V1.1</span>
+    <a href="/">返回首页 io.huwenhou.com</a>
+  </footer>
+</div>
+</body>
+</html>

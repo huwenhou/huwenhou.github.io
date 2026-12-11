@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>100×150mm 卡纸自动连续平推写字机 · WebGL 3D 预览</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased select-none relative">
+  <canvas id="glcanvas"></canvas>
+
+  <!-- Floating Control Panel -->
+  <div class="absolute top-3 left-3 w-68 rounded-xl border border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-md shadow-lg p-3 space-y-3 text-xs" style="width: 268px;">
+    <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+      <div>
+        <div class="font-semibold text-sm text-[var(--foreground)]">100×150 卡纸自动写字机</div>
+        <div class="text-[11px] text-[var(--muted-foreground)]">底部搓纸分页 · 连续批量逐行书写</div>
+      </div>
+      <button id="btn-fs" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-80 text-[11px]">全屏</button>
+    </div>
+
+    <!-- Live Stage Indicator -->
+    <div class="rounded-lg bg-[var(--background)]/80 border border-[var(--card-border)] px-2.5 py-2 space-y-1">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] text-[var(--muted-foreground)]">当前动作</span>
+        <span id="stage-badge" class="font-semibold text-[var(--primary)]">底部搓纸分页</span>
+      </div>
+      <div class="flex items-center justify-between font-mono text-[11px] tabular-nums">
+        <span class="text-[var(--muted-foreground)]">待写卡纸: <strong id="cnt-in" class="text-[var(--foreground)]">12</strong> 张</span>
+        <span class="text-[var(--muted-foreground)]">已完成: <strong id="cnt-out" class="text-[var(--foreground)]">0</strong> 张</span>
+      </div>
+    </div>
+
+    <!-- Category Filter -->
+    <div class="space-y-1.5">
+      <div class="text-[11px] text-[var(--muted-foreground)] font-medium">零件分类高亮</div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button data-cat="all" class="cat-btn px-2 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">全部零件</button>
+        <button data-cat="bought" class="cat-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] flex items-center justify-center gap-1">
+          <span class="w-2 h-2 rounded-full" style="background:#94a3b8;"></span>标准采购件
+        </button>
+        <button data-cat="pcb" class="cat-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] flex items-center justify-center gap-1">
+          <span class="w-2 h-2 rounded-full" style="background:#10b981;"></span>定制 PCB
+        </button>
+        <button data-cat="print" class="cat-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] flex items-center justify-center gap-1">
+          <span class="w-2 h-2 rounded-full" style="background:#f97316;"></span>3D 打印件
+        </button>
+      </div>
+    </div>
+
+    <!-- Exploded View -->
+    <div class="space-y-1">
+      <div class="flex justify-between text-[11px]">
+        <span class="text-[var(--muted-foreground)] font-medium">爆炸装配视图</span>
+        <span id="explode-val" class="font-mono tabular-nums">0%</span>
+      </div>
+      <input id="explode-range" type="range" min="0" max="100" value="0" class="w-full accent-[var(--primary)]" />
+    </div>
+
+    <!-- Playback & View Presets -->
+    <div class="space-y-1.5 pt-1 border-t border-[var(--card-border)]">
+      <div class="flex gap-1.5">
+        <button id="btn-play" class="flex-1 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90">暂停演示</button>
+        <button id="btn-refill" class="px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-80">补满卡纸</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button data-view="iso" class="view-btn py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-80">等轴全景</button>
+        <button data-view="feeder" class="view-btn py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-80">左侧搓纸盒特写</button>
+        <button data-view="pen" class="view-btn py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-80">右侧笔架写字区</button>
+        <button data-view="back" class="view-btn py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-80">后视 PCB & 电机</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legend Bottom-Right -->
+  <div class="absolute bottom-3 right-3 text-[11px] bg-[var(--card)]/88 backdrop-blur-sm px-3 py-2 rounded-lg border border-[var(--border)] space-y-1 pointer-events-none">
+    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#94a3b8;"></span><span>2020铝型材 / MGN9H导轨 / 搓纸胶轮 / 刻字机压轮 / 电机</span></div>
+    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#10b981;"></span><span>ESP32-S3 + 3轴驱动定制 PCB + 双光电传感器</span></div>
+    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#f97316;"></span><span>3D打印：搓纸盒限位墙 / 可调分页挡片 / 侧端板 / 笔架</span></div>
+  </div>
+
+  <div class="absolute bottom-3 left-3 text-[11px] text-[var(--muted-foreground)] bg-[var(--card)]/85 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-[var(--border)] pointer-events-none">
+    左键旋转 · 右键平移 · 滚轮缩放 · 100×150mm 标准卡纸
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('glcanvas');
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+  if (!gl) {
+    document.body.innerHTML = '<div class="p-8 text-sm">当前环境不支持 WebGL。</div>';
+    return;
+  }
+
+  // Shaders
+  const vsMesh = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    uniform mat4 uProj, uView, uModel;
+    varying vec3 vNorm, vWorldPos;
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vNorm = mat3(uModel) * aNorm;
+      gl_Position = uProj * uView * wp;
+    }
+  `;
+  const fsMesh = `
+    precision mediump float;
+    uniform vec4 uColor;
+    uniform float uShininess;
+    uniform vec3 uCamPos;
+    varying vec3 vNorm, vWorldPos;
+    void main() {
+      vec3 N = normalize(vNorm);
+      vec3 V = normalize(uCamPos - vWorldPos);
+      vec3 L1 = normalize(vec3(-0.45, -0.60, 0.85));
+      vec3 L2 = normalize(vec3(0.65, 0.40, 0.45));
+      float d1 = max(dot(N, L1), 0.0);
+      float d2 = max(dot(N, L2), 0.0);
+      vec3 H1 = normalize(L1 + V);
+      float spec = pow(max(dot(N, H1), 0.0), uShininess) * 0.28;
+      float hemi = 0.36 + 0.14 * (N.z * 0.5 + 0.5);
+      vec3 col = uColor.rgb * (hemi + d1 * 0.58 + d2 * 0.22) + vec3(spec);
+      gl_FragColor = vec4(col, uColor.a);
+    }
+  `;
+  const vsLine = `
+    attribute vec3 aPos;
+    uniform mat4 uProj, uView;
+    void main() { gl_Position = uProj * uView * vec4(aPos, 1.0); }
+  `;
+  const fsLine = `
+    precision mediump float;
+    uniform vec4 uColor;
+    void main() { gl_FragColor = uColor; }
+  `;
+
+  function makeProg(vs, fs) {
+    const p = gl.createProgram();
+    const s1 = gl.createShader(gl.VERTEX_SHADER); gl.shaderSource(s1, vs); gl.compileShader(s1);
+    const s2 = gl.createShader(gl.FRAGMENT_SHADER); gl.shaderSource(s2, fs); gl.compileShader(s2);
+    gl.attachShader(p, s1); gl.attachShader(p, s2); gl.linkProgram(p);
+    return p;
+  }
+  const meshProg = makeProg(vsMesh, fsMesh);
+  const lineProg = makeProg(vsLine, fsLine);
+  const mLoc = {
+    aPos: gl.getAttribLocation(meshProg, 'aPos'),
+    aNorm: gl.getAttribLocation(meshProg, 'aNorm'),
+    uProj: gl.getUniformLocation(meshProg, 'uProj'),
+    uView: gl.getUniformLocation(meshProg, 'uView'),
+    uModel: gl.getUniformLocation(meshProg, 'uModel'),
+    uColor: gl.getUniformLocation(meshProg, 'uColor'),
+    uShininess: gl.getUniformLocation(meshProg, 'uShininess'),
+    uCamPos: gl.getUniformLocation(meshProg, 'uCamPos')
+  };
+  const lLoc = {
+    aPos: gl.getAttribLocation(lineProg, 'aPos'),
+    uProj: gl.getUniformLocation(lineProg, 'uProj'),
+    uView: gl.getUniformLocation(lineProg, 'uView'),
+    uColor: gl.getUniformLocation(lineProg, 'uColor')
+  };
+
+  function createUnitBox() {
+    const p = [], n = [];
+    const faces = [
+      { n:[0,0,1],  v:[[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]] },
+      { n:[0,0,-1], v:[[-.5,.5,-.5],[.5,.5,-.5],[.5,-.5,-.5],[-.5,-.5,-.5]] },
+      { n:[0,1,0],  v:[[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]] },
+      { n:[0,-1,0], v:[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]] },
+      { n:[1,0,0],  v:[[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]] },
+      { n:[-1,0,0], v:[[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]] }
+    ];
+    for (const f of faces) for (const i of [0,1,2,0,2,3]) { p.push(...f.v[i]); n.push(...f.n); }
+    const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(p), gl.STATIC_DRAW);
+    const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(n), gl.STATIC_DRAW);
+    return { pb, nb, count: p.length / 3 };
+  }
+  function createUnitCyl(segs = 24) {
+    const p = [], n = [];
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      p.push(c0,s0,-.5, c1,s1,-.5, c1,s1,.5,  c0,s0,-.5, c1,s1,.5, c0,s0,.5);
+      n.push(c0,s0,0,   c1,s1,0,   c1,s1,0,   c0,s0,0,   c1,s1,0,  c0,s0,0);
+      p.push(0,0,.5, c0,s0,.5, c1,s1,.5); n.push(0,0,1, 0,0,1, 0,0,1);
+      p.push(0,0,-.5, c1,s1,-.5, c0,s0,-.5); n.push(0,0,-1, 0,0,-1, 0,0,-1);
+    }
+    const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(p), gl.STATIC_DRAW);
+    const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(n), gl.STATIC_DRAW);
+    return { pb, nb, count: p.length / 3 };
+  }
+
+  const boxGeo = createUnitBox();
+  const cylGeo = createUnitCyl(24);
+  const lineBuf = gl.createBuffer();
+
+  // Matrix helpers
+  function mat4Perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+  }
+  function mat4LookAt(eye, target, up) {
+    let zx=eye[0]-target[0], zy=eye[1]-target[1], zz=eye[2]-target[2];
+    let zl=Math.hypot(zx,zy,zz)||1; zx/=zl; zy/=zl; zz/=zl;
+    let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+    let xl=Math.hypot(xx,xy,xz)||1; xx/=xl; xy/=xl; xz/=xl;
+    let yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+    return new Float32Array([
+      xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
+      -(xx*eye[0]+xy*eye[1]+xz*eye[2]), -(yx*eye[0]+yy*eye[1]+yz*eye[2]), -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1
+    ]);
+  }
+  function mat4Box(x0,y0,z0,x1,y1,z1) {
+    return new Float32Array([x1-x0,0,0,0, 0,y1-y0,0,0, 0,0,z1-z0,0, (x0+x1)*.5,(y0+y1)*.5,(z0+z1)*.5,1]);
+  }
+  function mat4CylZ(cx,cy,z0,z1,r) {
+    return new Float32Array([r,0,0,0, 0,r,0,0, 0,0,z1-z0,0, cx,cy,(z0+z1)*.5,1]);
+  }
+  function mat4CylY(cx,cz,y0,y1,r) {
+    return new Float32Array([r,0,0,0, 0,0,r,0, 0,-(y1-y0),0,0, cx,(y0+y1)*.5,cz,1]);
+  }
+
+  // Dimensions (mm) - Compact machine sized strictly for 100mm (Y) x 150mm (X) cards!
+  // Card: length = 150 (X), width = 100 (Y), thickness = 1.4 (visually enhanced from 0.4mm so stack is clear)
+  const CARD_L = 150, CARD_W = 100, CARD_T = 1.35;
+  const HOPPER_X0 = -196, HOPPER_X1 = -44; // holds 150mm card neatly
+  const PEN_X = 36;                        // pen tip X position
+  const OUT_X0 = 54, OUT_X1 = 208;         // right output stacker tray
+
+  // Animation state machine: 'pick' -> 'write' -> 'eject'
+  const MAX_CARDS = 12;
+  let cardsIn = MAX_CARDS;
+  let cardsOut = 0;
+  let phase = 'pick'; // 'pick' | 'write' | 'eject'
+  let phaseT = 0;
+  let activeCardRightX = HOPPER_X1;
+  let penV = 0, penDown = false;
+
+  // 4-line simulated handwriting on 100x150mm card (u in [18..130], v in [-40..+40])
+  const inkLines = [];
+  for (let r = 0; r < 4; r++) {
+    const u = 22 + r * 26;
+    const pts = [];
+    for (let i = 0; i <= 26; i++) {
+      const t = i / 26;
+      const v = -38 + t * 76;
+      const w = Math.sin(t * Math.PI * 10 + r * 1.5) * 3.2 + Math.cos(t * Math.PI * 5) * 1.4;
+      pts.push({ u: u + w, v });
+    }
+    inkLines.push(pts);
+  }
+  let writeProgress = 0; // 0..4
+
+  // State & UI
+  let playing = true, filterCat = 'all', explodeTarget = 0, explode = 0;
+  let cam = { yaw: -0.64, pitch: 0.48, dist: 470, tx: -4, ty: 0, tz: 26 };
+  let targetCam = { ...cam };
+  let bgCol = [0.07, 0.08, 0.11];
+
+  const stageBadge = document.getElementById('stage-badge');
+  const cntInEl = document.getElementById('cnt-in');
+  const cntOutEl = document.getElementById('cnt-out');
+
+  function updateTheme() {
+    const isLight = document.documentElement.classList.contains('light');
+    bgCol = isLight ? [0.94, 0.95, 0.97] : [0.07, 0.08, 0.11];
+  }
+  updateTheme();
+  window.addEventListener('themechange', updateTheme);
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+    canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const gridVerts = [];
+  for (let gx = -260; gx <= 260; gx += 40) gridVerts.push(gx, -160, 0, gx, 160, 0);
+  for (let gy = -160; gy <= 160; gy += 40) gridVerts.push(-260, gy, 0, 260, gy, 0);
+
+  let opaqueQueue = [], transQueue = [];
+  function catAlpha(cat, base = 1.0) {
+    if (filterCat === 'all' || filterCat === cat) return base;
+    return Math.min(base, 0.10);
+  }
+  function pushMesh(geo, model, rgb, cat, baseAlpha = 1.0, shininess = 28) {
+    const a = catAlpha(cat, baseAlpha);
+    const item = { geo, model, col: [rgb[0]/255, rgb[1]/255, rgb[2]/255, a], shininess };
+    if (a < 0.99) transQueue.push(item); else opaqueQueue.push(item);
+  }
+
+  let lastTime = performance.now();
+  function render(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    // Advance card feeding & writing state machine
+    if (playing && explode < 0.08) {
+      if (cardsIn <= 0 && phase === 'pick' && phaseT === 0) {
+        // Auto-refill after brief pause
+        phaseT += dt;
+        stageBadge.textContent = '纸盒已空 · 自动补纸';
+        if (phaseT > 1.2) { cardsIn = MAX_CARDS; cardsOut = 0; phaseT = 0; }
+      } else if (phase === 'pick') {
+        stageBadge.textContent = '① 底部搓纸轮分页进纸';
+        penDown = false;
+        penV += (-38 - penV) * 0.12;
+        phaseT += dt * 0.95;
+        const t = Math.min(1, phaseT);
+        // Smooth ease from hopper right wall (-44) into pen first line (PEN_X + 22 = 58)
+        const ease = t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
+        activeCardRightX = HOPPER_X1 + ease * ((PEN_X + 22) - HOPPER_X1);
+        writeProgress = 0;
+        if (phaseT >= 1) {
+          phase = 'write';
+          phaseT = 0;
+        }
+      } else if (phase === 'write') {
+        stageBadge.textContent = '② 主滚轴平推 · 逐行书写';
+        writeProgress += dt * 0.95;
+        const rIdx = Math.min(3, Math.floor(writeProgress));
+        const rFrac = Math.min(1, writeProgress - Math.floor(writeProgress));
+        const row = inkLines[rIdx];
+        const fi = Math.min(row.length - 1.001, rFrac * (row.length - 1));
+        const i0 = Math.floor(fi), f = fi - i0;
+        const curU = row[i0].u + (row[i0+1].u - row[i0].u) * f;
+        penV = row[i0].v + (row[i0+1].v - row[i0].v) * f;
+        penDown = true;
+        activeCardRightX = PEN_X + curU;
+        if (writeProgress >= 4.0) {
+          phase = 'eject';
+          phaseT = 0;
+          penDown = false;
+        }
+      } else if (phase === 'eject') {
+        stageBadge.textContent = '③ 写完吐纸 · 落入接纸盘';
+        penDown = false;
+        penV += (0 - penV) * 0.12;
+        phaseT += dt * 1.45;
+        const t = Math.min(1, phaseT);
+        const startX = PEN_X + 100;
+        activeCardRightX = startX + t * (OUT_X1 - 2 - startX);
+        if (phaseT >= 1) {
+          cardsIn = Math.max(0, cardsIn - 1);
+          cardsOut = Math.min(MAX_CARDS, cardsOut + 1);
+          phase = 'pick';
+          phaseT = 0;
+        }
+      }
+    }
+    cntInEl.textContent = Math.max(0, cardsIn - (phase !== 'pick' || phaseT > 0.15 ? 1 : 0));
+    cntOutEl.textContent = cardsOut;
+
+    // Smooth camera
+    cam.yaw += (targetCam.yaw - cam.yaw) * 0.16;
+    cam.pitch += (targetCam.pitch - cam.pitch) * 0.16;
+    cam.dist += (targetCam.dist - cam.dist) * 0.16;
+    cam.tx += (targetCam.tx - cam.tx) * 0.16;
+    cam.ty += (targetCam.ty - cam.ty) * 0.16;
+    cam.tz += (targetCam.tz - cam.tz) * 0.16;
+    explode += (explodeTarget - explode) * 0.16;
+
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const eye = [
+      cam.tx + cam.dist * cp * Math.sin(cam.yaw),
+      cam.ty - cam.dist * cp * Math.cos(cam.yaw),
+      cam.tz + cam.dist * sp
+    ];
+    const proj = mat4Perspective(40 * Math.PI / 180, canvas.width / Math.max(1, canvas.height), 5, 3000);
+    const view = mat4LookAt(eye, [cam.tx, cam.ty, cam.tz], [0, 0, 1]);
+
+    gl.clearColor(bgCol[0], bgCol[1], bgCol[2], 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+
+    // 1. Floor Grid
+    gl.useProgram(lineProg);
+    gl.uniformMatrix4fv(lLoc.uProj, false, proj);
+    gl.uniformMatrix4fv(lLoc.uView, false, view);
+    gl.uniform4f(lLoc.uColor, 0.5, 0.56, 0.65, 0.24);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gridVerts), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(lLoc.aPos);
+    gl.vertexAttribPointer(lLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.LINES, 0, gridVerts.length / 3);
+
+    // 2. Scene Meshes (Compact 100mm-wide body: Y in [-76..+76])
+    opaqueQueue = []; transQueue = [];
+    const E = explode;
+    const baseZ = 18 - E * 18;
+    const beamZ = 50 + E * 26;
+    const sideShift = E * 34;
+    const mShift = sideShift + E * 22;
+    const railX = 12 + E * 22;
+    const carX = railX + 12 + E * 20;
+    const pcbX = -20 - E * 34;
+    const pcbZ = beamZ - 14;
+    const penLift = penDown ? 0 : 8;
+
+    // --- BOUGHT STANDARD PARTS ---
+    // 2020 Aluminum Extrusions (compact 160mm length!)
+    pushMesh(boxGeo, mat4Box(-26, -72, 0 - E*12, -6, 72, 16 - E*12), [176,186,198], 'bought', 1, 64);
+    pushMesh(boxGeo, mat4Box(16, -72, 0 - E*12, 36, 72, 16 - E*12), [176,186,198], 'bought', 1, 64);
+    pushMesh(boxGeo, mat4Box(-12, -72, beamZ, 12, 72, beamZ + 20), [182,192,204], 'bought', 1, 64);
+
+    // Acrylic Base Plate (Left Hopper Floor + Center Platen + Right Output Tray)
+    pushMesh(boxGeo, mat4Box(-200, -60, baseZ, 212, 60, baseZ + 3), [190,218,240], 'bought', 0.55, 70);
+
+    // Bottom Pick-up Friction Roller (under the card hopper at x = -84)
+    pushMesh(cylGeo, mat4CylY(-84, 11.2 - E*8, -32, 32, 10.5), [44,48,54], 'bought', 1, 12);
+    // Pick-up Roller Drive Motor (compact N20 / 28BYJ / NEMA14 on back)
+    pushMesh(boxGeo, mat4Box(-98, -94 - mShift, 2, -70, -68 - mShift, 28), [54,62,74], 'bought', 1, 30);
+
+    // Main X-Axis Rubber Feed Roller (x = -10)
+    pushMesh(cylGeo, mat4CylY(-10, 12.8 - E*6, -68, 68, 8.2), [42,46,52], 'bought', 1, 12);
+
+    // Vinyl-Cutter Pinch Rollers x2 (compact 100mm card only needs 2!)
+    const pinchZ = 28 + E * 14;
+    for (const py of [-32, 32]) {
+      pushMesh(cylGeo, mat4CylY(-10, pinchZ, py - 7, py + 7, 6.5), [42,46,52], 'bought', 1, 12);
+      pushMesh(boxGeo, mat4Box(-22, py - 6, pinchZ + 4, 2, py + 6, pinchZ + 22), [172,180,192], 'bought', 1, 50);
+    }
+
+    // MGN9H / MGN12H Linear Rail (compact 150mm length!)
+    pushMesh(boxGeo, mat4Box(railX, -68, beamZ + 4, railX + 6, 68, beamZ + 15), [212,220,230], 'bought', 1, 90);
+    pushMesh(boxGeo, mat4Box(railX + 2, penV - 14, beamZ + 1, railX + 12, penV + 14, beamZ + 18), [52,62,74], 'bought', 1, 32);
+
+    // NEMA 17 Motors x2 (X feed & Y pen rail)
+    pushMesh(boxGeo, mat4Box(-28, -118 - mShift, 2, 10, -84 - mShift, 40), [40,44,50], 'bought', 1, 24);
+    pushMesh(boxGeo, mat4Box(2, -118 - mShift, 36, 40, -84 - mShift, 74), [40,44,50], 'bought', 1, 24);
+
+    // MG90S Servo + Pen
+    pushMesh(boxGeo, mat4Box(carX + 1, penV + 12, beamZ + 2, carX + 13, penV + 22, beamZ + 17), [37,99,235], 'bought', 1, 36);
+    const penX = carX + 12;
+    const tipZ = 22.8 + penLift + E * 26;
+    pushMesh(cylGeo, mat4CylZ(penX, penV, tipZ, tipZ + 10, 2.0), [205,212,220], 'bought', 1, 80);
+    pushMesh(cylGeo, mat4CylZ(penX, penV, tipZ + 10, tipZ + 70, 4.0), [224,68,54], 'bought', 1, 40);
+
+    // --- CUSTOM PCB ---
+    // Main Controller PCB (ESP32-S3 + 2x TMC2209 + Pick-up Motor Driver)
+    pushMesh(boxGeo, mat4Box(pcbX - 2.4, -44, pcbZ, pcbX, 44, pcbZ + 46), [16,148,94], 'pcb', 1, 42);
+    pushMesh(boxGeo, mat4Box(pcbX - 5.6, -36, pcbZ + 22, pcbX - 2.4, -18, pcbZ + 40), [198,204,212], 'pcb', 1, 80);
+    pushMesh(boxGeo, mat4Box(pcbX - 7.4, -10, pcbZ + 16, pcbX - 2.4, 5, pcbZ + 30), [34,38,44], 'pcb', 1, 20);
+    pushMesh(boxGeo, mat4Box(pcbX - 7.4, 11, pcbZ + 16, pcbX - 2.4, 26, pcbZ + 30), [34,38,44], 'pcb', 1, 20);
+    pushMesh(boxGeo, mat4Box(pcbX - 5.6, -40, pcbZ + 4, pcbX - 2.4, -29, pcbZ + 11), [205,210,218], 'pcb', 1, 80);
+    // Dual Optical Sensors: Paper-Head Sensor (x=-34) & Hopper-Empty Sensor (x=-120)
+    pushMesh(boxGeo, mat4Box(-38, -10, baseZ - 3.5 - E*8, -28, 10, baseZ - 0.5 - E*8), [16,148,94], 'pcb', 1, 42);
+    pushMesh(boxGeo, mat4Box(-128, -10, baseZ - 3.5 - E*8, -118, 10, baseZ - 0.5 - E*8), [16,148,94], 'pcb', 1, 42);
+
+    // --- 3D PRINTED PARTS (ORANGE) ---
+    // Left & Right Main End Plates
+    pushMesh(boxGeo, mat4Box(-42, -84 - sideShift, 0, 44, -72 - sideShift, 74), [242,118,42], 'print', 1, 18);
+    pushMesh(boxGeo, mat4Box(-42, 72 + sideShift, 0, 44, 84 + sideShift, 74), [242,118,42], 'print', 1, 18);
+
+    // Left 100x150 Card Hopper Walls (Back/Front/Left guides + Right Precision Single-Card Separation Gate!)
+    const hZ = baseZ + 3 + E * 16;
+    pushMesh(boxGeo, mat4Box(HOPPER_X0 - 4, -56 - E*12, hZ, HOPPER_X1, -51.5 - E*12, hZ + 34), [242,118,42], 'print', 1, 18);
+    pushMesh(boxGeo, mat4Box(HOPPER_X0 - 4, 51.5 + E*12, hZ, HOPPER_X1, 56 + E*12, hZ + 34), [242,118,42], 'print', 1, 18);
+    pushMesh(boxGeo, mat4Box(HOPPER_X0 - 4, -56, hZ, HOPPER_X0, 56, hZ + 34), [242,118,42], 'print', 1, 18);
+    // Single-Card Separation Gate Wall on right side of hopper (leaves 1.6mm bottom slit for ONLY 1 card!)
+    pushMesh(boxGeo, mat4Box(HOPPER_X1, -54, hZ + 2.2, HOPPER_X1 + 5, 54, hZ + 34), [214,92,24], 'print', 1, 18);
+
+    // Right Output Stacker Stopper Walls (catches finished 100x150 cards neatly)
+    pushMesh(boxGeo, mat4Box(OUT_X1, -54, baseZ + 3, OUT_X1 + 4, 54, baseZ + 22), [242,118,42], 'print', 1, 18);
+    pushMesh(boxGeo, mat4Box(OUT_X0 + 20, -56 - E*10, baseZ + 3, OUT_X1 + 4, -52 - E*10, baseZ + 14), [242,118,42], 'print', 1, 18);
+    pushMesh(boxGeo, mat4Box(OUT_X0 + 20, 52 + E*10, baseZ + 3, OUT_X1 + 4, 56 + E*10, baseZ + 14), [242,118,42], 'print', 1, 18);
+
+    // Pen Carriage & Z-Axis Clamp
+    pushMesh(boxGeo, mat4Box(carX, penV - 12, beamZ - 4, carX + 10, penV + 12, beamZ + 20), [242,118,42], 'print', 1, 18);
+    pushMesh(boxGeo, mat4Box(carX + 6, penV - 6, 36 + penLift + E*26, carX + 18, penV + 6, 60 + penLift + E*26), [214,92,24], 'print', 1, 18);
+
+    // --- 100x150mm CARD STACKS & ACTIVE MOVING CARD ---
+    if (filterCat === 'all' && E < 0.35) {
+      const a = Math.max(0, 1 - E * 3);
+      const waitingCount = Math.max(0, cardsIn - (phase !== 'pick' || phaseT > 0.15 ? 1 : 0));
+      // Left Hopper Stack (resting above the bottom active card)
+      for (let i = 0; i < waitingCount; i++) {
+        const z0 = baseZ + 3.2 + (i + (phase === 'pick' && phaseT <= 0.15 ? 0 : 0.05)) * CARD_T;
+        const shade = i % 2 === 0 ? [252,250,244] : [242,240,234];
+        pushMesh(boxGeo, mat4Box(HOPPER_X0 + 1, -CARD_W/2, z0, HOPPER_X1 - 0.5, CARD_W/2, z0 + CARD_T - 0.15), shade, 'all', a, 6);
+      }
+      // Weighted Pressure Plate on top of stack (ensures reliable bottom friction!)
+      if (waitingCount > 0) {
+        const topZ = baseZ + 3.4 + waitingCount * CARD_T;
+        pushMesh(boxGeo, mat4Box(HOPPER_X0 + 20, -36, topZ, HOPPER_X1 - 14, 36, topZ + 3.2), [148,160,174], 'bought', a, 50);
+      }
+
+      // Active Card moving left -> right
+      if (cardsIn > 0) {
+        const zCard = baseZ + 3.2;
+        pushMesh(boxGeo, mat4Box(activeCardRightX - CARD_L, -CARD_W/2, zCard, activeCardRightX, CARD_W/2, zCard + 0.9), [255,254,250], 'all', a, 8);
+      }
+
+      // Right Output Finished Stack
+      for (let i = 0; i < cardsOut; i++) {
+        const z0 = baseZ + 3.2 + i * CARD_T;
+        const shade = i % 2 === 0 ? [246,249,255] : [238,243,252];
+        pushMesh(boxGeo, mat4Box(OUT_X1 - CARD_L - 2, -CARD_W/2, z0, OUT_X1 - 2, CARD_W/2, z0 + CARD_T - 0.15), shade, 'all', a, 6);
+      }
+    }
+
+    // Draw meshes
+    gl.useProgram(meshProg);
+    gl.uniformMatrix4fv(mLoc.uProj, false, proj);
+    gl.uniformMatrix4fv(mLoc.uView, false, view);
+    gl.uniform3fv(mLoc.uCamPos, eye);
+
+    function drawList(list) {
+      for (const item of list) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, item.geo.pb);
+        gl.enableVertexAttribArray(mLoc.aPos);
+        gl.vertexAttribPointer(mLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, item.geo.nb);
+        gl.enableVertexAttribArray(mLoc.aNorm);
+        gl.vertexAttribPointer(mLoc.aNorm, 3, gl.FLOAT, false, 0, 0);
+        gl.uniformMatrix4fv(mLoc.uModel, false, item.model);
+        gl.uniform4fv(mLoc.uColor, item.col);
+        gl.uniform1f(mLoc.uShininess, item.shininess);
+        gl.drawArrays(gl.TRIANGLES, 0, item.geo.count);
+      }
+    }
+    gl.disable(gl.BLEND); gl.depthMask(true); drawList(opaqueQueue);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); drawList(transQueue); gl.depthMask(true);
+
+    // 3. Draw Ink Lines on Active Card
+    if (filterCat === 'all' && E < 0.35 && cardsIn > 0 && (phase === 'write' || phase === 'eject')) {
+      const inkVerts = [];
+      const maxRow = phase === 'eject' ? 3 : Math.min(3, Math.floor(writeProgress));
+      for (let r = 0; r <= maxRow; r++) {
+        const pts = inkLines[r];
+        const maxI = (phase === 'eject' || r < maxRow) ? pts.length - 1 : Math.floor((writeProgress - Math.floor(writeProgress)) * (pts.length - 1));
+        for (let i = 0; i < maxI; i++) {
+          inkVerts.push(activeCardRightX - pts[i].u, pts[i].v, baseZ + 4.35);
+          inkVerts.push(activeCardRightX - pts[i+1].u, pts[i+1].v, baseZ + 4.35);
+        }
+      }
+      if (inkVerts.length > 0) {
+        gl.useProgram(lineProg);
+        gl.uniformMatrix4fv(lLoc.uProj, false, proj);
+        gl.uniformMatrix4fv(lLoc.uView, false, view);
+        gl.uniform4f(lLoc.uColor, 0.11, 0.30, 0.85, 1.0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(inkVerts), gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(lLoc.aPos);
+        gl.vertexAttribPointer(lLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.LINES, 0, inkVerts.length / 3);
+      }
+    }
+
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+
+  // Controls
+  let modeDrag = null, lx = 0, ly = 0;
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    modeDrag = e.button === 2 ? 'pan' : 'orbit';
+    lx = e.clientX; ly = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!modeDrag) return;
+    const dx = e.clientX - lx, dy = e.clientY - ly;
+    lx = e.clientX; ly = e.clientY;
+    if (modeDrag === 'orbit') {
+      targetCam.yaw += dx * 0.008;
+      targetCam.pitch = Math.max(0.08, Math.min(1.52, targetCam.pitch + dy * 0.008));
+    } else {
+      const k = targetCam.dist * 0.0014;
+      targetCam.tx -= dx * k * Math.cos(cam.yaw);
+      targetCam.ty -= dx * k * Math.sin(cam.yaw);
+      targetCam.tz += dy * k;
+    }
+  });
+  canvas.addEventListener('pointerup', () => modeDrag = null);
+  canvas.addEventListener('pointercancel', () => modeDrag = null);
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    targetCam.dist = Math.max(180, Math.min(900, targetCam.dist + e.deltaY * 0.5));
+  }, { passive: false });
+
+  document.querySelectorAll('.cat-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      filterCat = btn.dataset.cat;
+      document.querySelectorAll('.cat-btn').forEach(b => {
+        b.className = b === btn
+          ? 'cat-btn px-2 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium flex items-center justify-center gap-1'
+          : 'cat-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] flex items-center justify-center gap-1';
+      });
+    });
+  });
+
+  const explodeRange = document.getElementById('explode-range');
+  const explodeVal = document.getElementById('explode-val');
+  explodeRange.addEventListener('input', () => {
+    explodeTarget = parseInt(explodeRange.value, 10) / 100;
+    explodeVal.textContent = `${explodeRange.value}%`;
+  });
+
+  const btnPlay = document.getElementById('btn-play');
+  btnPlay.addEventListener('click', () => {
+    playing = !playing;
+    btnPlay.textContent = playing ? '暂停演示' : '继续演示';
+  });
+  document.getElementById('btn-refill').addEventListener('click', () => {
+    cardsIn = MAX_CARDS; cardsOut = 0; phase = 'pick'; phaseT = 0; writeProgress = 0;
+    playing = true; btnPlay.textContent = '暂停演示';
+  });
+
+  document.querySelectorAll('.view-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = btn.dataset.view;
+      if (v === 'iso') targetCam = { yaw: -0.64, pitch: 0.48, dist: 470, tx: -4, ty: 0, tz: 26 };
+      else if (v === 'feeder') targetCam = { yaw: -0.95, pitch: 0.36, dist: 280, tx: -105, ty: 0, tz: 28 };
+      else if (v === 'pen') targetCam = { yaw: 0.96, pitch: 0.36, dist: 270, tx: 36, ty: 0, tz: 36 };
+      else if (v === 'back') targetCam = { yaw: -2.42, pitch: 0.36, dist: 390, tx: -25, ty: -12, tz: 36 };
+    });
+  });
+
+  document.getElementById('btn-fs').addEventListener('click', () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  });
+})();
+</script>
+</body>
+</html>

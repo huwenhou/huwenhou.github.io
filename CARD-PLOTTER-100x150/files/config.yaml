@@ -1,0 +1,107 @@
+name: "CardPlotter-100x150-ESP32S3"
+board: "Custom-LCEDA-85x48-v1"
+
+# X轴 = 主走纸橡胶滚轴 (150mm方向)
+# Y轴 = 笔架 MGN9H 直线导轨 (100mm方向)
+# Z轴 = 舵机抬笔 / 落笔 (GPIO9)
+# 搓纸电机 = GPIO10/GPIO11 (通过 M62/M63 或自定义宏控制)
+
+stepping:
+  engine: I2S_STATIC
+  idle_ms: 250
+  pulse_us: 4
+  dir_delay_us: 1
+  disable_delay_us: 0
+
+uart1:
+  txd_pin: gpio.17
+  rxd_pin: gpio.18
+  baud: 115200
+  mode: 8N1
+
+axes:
+  shared_stepper_disable_pin: gpio.6:high
+
+  x:
+    # 假设: 1.8度步进(200步/圈) * 16细分 * 1:2减速 / (pi * 16mm胶辊) ≈ 127.32 steps/mm
+    steps_per_mm: 127.32
+    max_rate_mm_per_min: 4000
+    acceleration_mm_per_sec2: 200
+    max_travel_mm: 165.0
+    soft_limits: false
+    motor0:
+      tmc_2209:
+        uart_num: 1
+        addr: 0
+        r_sense_ohms: 0.11
+        run_amps: 0.75
+        hold_amps: 0.30
+        microsteps: 16
+        stallguard: 0
+        toff_disable: 0
+        toff_stealthchop: 5
+        run_mode: StealthChop
+        homing_mode: StealthChop
+        step_pin: gpio.4
+        direction_pin: gpio.5
+
+  y:
+    # 假设: 1.8度步进(200步/圈) * 16细分 / (20齿 * 2mm GT2节距) = 80.0 steps/mm
+    steps_per_mm: 80.00
+    max_rate_mm_per_min: 6000
+    acceleration_mm_per_sec2: 400
+    max_travel_mm: 102.0
+    soft_limits: true
+    homing:
+      cycle: 1
+      positive_direction: false
+      mpos_mm: 0.0
+      feed_mm_per_min: 600
+      seek_mm_per_min: 1500
+      settle_ms: 250
+    motor0:
+      limit_neg_pin: gpio.16:low   # TMC2209 DIAG 无传感器回零
+      tmc_2209:
+        uart_num: 1
+        addr: 1
+        r_sense_ohms: 0.11
+        run_amps: 0.70
+        hold_amps: 0.25
+        microsteps: 16
+        stallguard: 45             # 实测微调 30~80 实现柔和无开关撞停回零
+        stallguard_debug: false
+        toff_disable: 0
+        toff_stealthchop: 5
+        run_mode: StealthChop
+        homing_mode: StallGuard
+        step_pin: gpio.7
+        direction_pin: gpio.15
+
+  z:
+    steps_per_mm: 100
+    max_rate_mm_per_min: 2000
+    acceleration_mm_per_sec2: 500
+    max_travel_mm: 10.0
+    motor0:
+      rc_servo:
+        output_pin: gpio.9
+        pwm_hz: 50
+        min_pulse_us: 1000         # 落笔角度(实测微调)
+        max_pulse_us: 1700         # 抬笔角度(实测微调)
+
+# 底部搓纸电机(DRV8870) + 光电传感器 IO 定义
+user_outputs:
+  digital0_pin: gpio.10            # M62 P0 正转搓纸, M63 P0 停止
+  digital1_pin: gpio.11            # M62 P1 反转退卡, M63 P1 停止
+
+user_inputs:
+  digital0_pin: gpio.12:pu         # 进纸口纸头光电传感器 TCRT5000
+  digital1_pin: gpio.13:pu         # 纸盒底部缺纸光电传感器 TCRT5000
+
+control:
+  feed_hold_pin: gpio.21:low:pu    # 暂停/继续按键
+  macro0_pin: gpio.14:low:pu       # 手动进一张卡纸按键
+
+macros:
+  # 宏0: 手动搓进一张卡纸(点动搓纸轮直到进纸)
+  macro0: "M62 P0&G4 P0.6&M63 P0&G91&G0 X20 F2000&G90"

@@ -556,6 +556,7 @@
     .section {
       padding: clamp(46px, 6vw, 76px) 0;
       border-bottom: 1.5px solid var(--rule);
+      scroll-margin-top: 76px;
     }
 
     .section-last {
@@ -589,23 +590,31 @@
     }
 
     /* =====================================================================
-       PROJECTS: FILTERABLE SPEC LEDGER
+       PROJECTS: NUMBERED SPLIT LEDGER (LIVE vs IN-PROGRESS)
        ===================================================================== */
     .filter-toolbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 26px;
-      padding-bottom: 16px;
+      gap: 12px 18px;
+      margin-bottom: 22px;
+      padding-bottom: 14px;
       border-bottom: 1px solid var(--rule-soft);
     }
 
     .filter-tabs {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
       gap: 8px;
+      max-width: 100%;
+      padding-bottom: 2px;
+    }
+
+    .filter-tabs::-webkit-scrollbar {
+      display: none;
     }
 
     .filter-btn {
@@ -618,6 +627,7 @@
       padding: 6px 14px;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
       transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
 
@@ -633,91 +643,187 @@
       font-weight: 600;
     }
 
-    .live-only-btn {
-      appearance: none;
-      border: 1px solid var(--rule);
-      background: transparent;
-      color: var(--ink);
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 600;
-      padding: 6px 13px;
-      cursor: pointer;
-      white-space: nowrap;
+    .status-tally {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--ink-3);
+      white-space: nowrap;
     }
 
-    .live-only-btn.is-active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--accent-ink);
+    .status-tally-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
-    .live-only-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--accent);
+    .status-tally strong {
+      color: var(--ink);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
 
-    .live-only-btn.is-active .live-only-dot {
-      background: var(--accent-ink);
+    .status-tally strong.is-accent {
+      color: var(--accent);
     }
 
-    .cat-group {
-      margin-bottom: 34px;
+    .ledger-split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border: 1.5px solid var(--rule);
+      background: var(--paper);
     }
 
-    .cat-group:last-child {
-      margin-bottom: 0;
+    .ledger-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
     }
 
-    .cat-header {
+    .ledger-col.is-live {
+      border-right: 1.5px solid var(--rule);
+    }
+
+    .col-header {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 6px 20px;
-      padding: 12px 16px;
-      border-top: 1.5px solid var(--rule);
-      border-bottom: 1px solid var(--rule-soft);
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1.5px solid var(--rule);
       background: var(--paper-2);
     }
 
-    .cat-title {
+    .col-title-wrap {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      min-width: 0;
+    }
+
+    .col-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       font-family: var(--font-serif);
       font-size: 20px;
       font-weight: 700;
       margin: 0;
+      line-height: 1.25;
     }
 
-    .cat-desc {
-      font-size: 13.5px;
-      color: var(--ink-2);
+    .col-sub {
+      font-size: 12.5px;
+      color: var(--ink-3);
       margin: 0;
+    }
+
+    .col-count {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 2px 8px;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      color: var(--ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ledger-col.is-live .col-count {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .ledger-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      flex: 1;
     }
 
     .ledger-row {
       display: grid;
-      grid-template-columns: minmax(0, 230px) minmax(0, 1fr) minmax(0, 230px);
-      align-items: baseline;
-      gap: 10px 24px;
-      padding: 16px;
+      grid-template-columns: 32px minmax(0, 1fr);
+      align-items: start;
+      gap: 12px;
+      padding: 15px 18px;
       border-bottom: 1px solid var(--rule-soft);
       transition: background 0.12s ease;
+    }
+
+    .ledger-row:last-child {
+      border-bottom: none;
     }
 
     .ledger-row:hover {
       background: var(--paper-2);
     }
 
+    .item-num {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.65;
+      color: var(--ink-3);
+      letter-spacing: 0.02em;
+      user-select: none;
+    }
+
+    .ledger-col.is-live .item-num {
+      color: var(--accent);
+    }
+
+    .ledger-row:hover .item-num {
+      color: var(--ink);
+    }
+
+    .ledger-col.is-live .ledger-row:hover .item-num {
+      color: var(--accent);
+    }
+
+    .item-body {
+      min-width: 0;
+    }
+
+    .item-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+    }
+
+    .item-title-group {
+      display: inline-flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      min-width: 0;
+    }
+
     .item-name {
       font-weight: 700;
       font-size: 15.5px;
       color: var(--ink);
+      line-height: 1.4;
+    }
+
+    .item-cat {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.3;
+      color: var(--ink-3);
+      padding: 1px 6px;
+      border: 1px solid var(--rule-soft);
+      background: var(--paper-2);
+      white-space: nowrap;
     }
 
     .status-line {
@@ -726,7 +832,7 @@
       gap: 6px;
       font-family: var(--font-mono);
       font-size: 12px;
-      margin-top: 4px;
+      white-space: nowrap;
     }
 
     .s-dot {
@@ -747,23 +853,24 @@
     .s-label.plan   { color: var(--ink-3); }
 
     .item-desc {
-      font-size: 14px;
+      font-size: 13.5px;
       color: var(--ink-2);
-      margin: 0;
-      line-height: 1.62;
+      margin: 6px 0 0;
+      line-height: 1.64;
     }
 
     .item-actions {
       display: flex;
       flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 8px;
+      justify-content: flex-start;
+      gap: 7px;
+      margin-top: 10px;
     }
 
     .act-link {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
-      padding: 5px 11px;
+      padding: 4px 10px;
       border: 1px solid var(--rule);
       white-space: nowrap;
       transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
@@ -786,19 +893,23 @@
     }
 
     .disclaimer-bar {
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--ink-3);
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--rule-soft);
+      padding: 10px 18px;
+      border-top: 1px solid var(--rule-soft);
       background: var(--paper-tint);
+      margin-top: auto;
     }
 
-    .empty-state {
-      padding: 36px 16px;
+    .col-empty {
+      padding: 36px 18px;
       text-align: center;
-      border: 1px dashed var(--rule-soft);
-      color: var(--ink-2);
-      font-size: 14px;
+      color: var(--ink-3);
+      font-size: 13.5px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     /* =====================================================================
@@ -953,12 +1064,12 @@
         justify-self: start;
         text-align: left;
       }
-      .ledger-row {
+      .ledger-split {
         grid-template-columns: minmax(0, 1fr);
-        gap: 8px;
       }
-      .item-actions {
-        justify-content: flex-start;
+      .ledger-col.is-live {
+        border-right: none;
+        border-bottom: 1.5px solid var(--rule);
       }
       .flow-bus {
         grid-template-columns: minmax(0, 1fr);
@@ -999,11 +1110,15 @@
       .eink-bezel {
         padding: 5px;
       }
-      .cat-header,
+      .col-header,
       .ledger-row,
       .disclaimer-bar {
         padding-left: 12px;
         padding-right: 12px;
+      }
+      .ledger-row {
+        grid-template-columns: 28px minmax(0, 1fr);
+        gap: 10px;
       }
     }
 
@@ -1141,19 +1256,16 @@
         </div>
       </section>
 
-      <!-- Projects: Filterable Spec Ledger -->
+      <!-- Projects: Numbered Horizontal Split Ledger (Live vs In-Progress) -->
       <section class="section" id="projects" aria-labelledby="projects-heading">
         <div class="sec-head">
           <h2 class="sec-title" id="projects-heading">项目</h2>
-          <p class="sec-desc">按用途分成五组。已上线的可以直接安装固件，其余的写明当前进度。</p>
+          <p class="sec-desc">横向分为「已上线」与「进行中」两栏并逐项编号，顶部可按用途筛选。</p>
         </div>
 
         <div class="filter-toolbar">
           <div class="filter-tabs" id="catFilters" role="tablist" aria-label="按用途筛选项目"></div>
-          <button class="live-only-btn" type="button" id="liveOnlyBtn" aria-pressed="false">
-            <span class="live-only-dot" aria-hidden="true"></span>
-            只看已上线 (5)
-          </button>
+          <div class="status-tally" id="statusTally" aria-live="polite"></div>
         </div>
 
         <div id="ledgerMount"></div>
@@ -1489,12 +1601,12 @@
       syncSpecimenMeta(order[0]);
       start();
 
-      /* Projects Spec Ledger with Category & Live-Only Filter */
+      /* Projects Numbered Horizontal Split Ledger (Live vs In-Progress) */
       var activeCategory = 'all';
-      var liveOnly = false;
       var catFilters = document.getElementById('catFilters');
-      var liveOnlyBtn = document.getElementById('liveOnlyBtn');
+      var statusTally = document.getElementById('statusTally');
       var ledgerMount = document.getElementById('ledgerMount');
+      var STATUS_RANK = { dev: 1, design: 2, plan: 3 };
 
       var totalItems = CATEGORIES.reduce(function (sum, c) { return sum + c.items.length; }, 0);
       catFilters.innerHTML =
@@ -1503,54 +1615,102 @@
           return '<button class="filter-btn" type="button" role="tab" aria-selected="false" data-cat="' + c.id + '">' + c.name + ' (' + c.items.length + ')</button>';
         }).join('');
 
-      function renderLedger() {
-        var groups = (activeCategory === 'all' ? CATEGORIES : CATEGORIES.filter(function (c) { return c.id === activeCategory; }))
-          .map(function (cat) {
-            return {
-              id: cat.id,
-              name: cat.name,
-              desc: cat.desc,
-              disclaimer: cat.disclaimer,
-              items: liveOnly ? cat.items.filter(function (i) { return i.status === 'live'; }) : cat.items
-            };
-          })
-          .filter(function (cat) { return cat.items.length > 0; });
+      function padNum(n) {
+        return n < 10 ? '0' + n : String(n);
+      }
 
-        if (!groups.length) {
-          ledgerMount.innerHTML = '<div class="empty-state">该分类下暂无已上线固件，取消「只看已上线」可查看当前设计与规划进度。</div>';
-          return;
-        }
-
-        ledgerMount.innerHTML = groups.map(function (cat) {
+      function renderRows(items) {
+        return '<ol class="ledger-list">' + items.map(function (entry, idx) {
+          var item = entry.item;
+          var linksHtml = (item.links || []).length
+            ? '<div class="item-actions">' + item.links.map(function (l) {
+                var ext = l.external ? ' target="_blank" rel="noopener"' : '';
+                return '<a class="act-link ' + (l.primary ? 'primary' : '') + '" href="' + l.href + '"' + ext + '>' + l.label + '</a>';
+              }).join('') + '</div>'
+            : '';
           return (
-            '<div class="cat-group">' +
-              '<div class="cat-header">' +
-                '<h3 class="cat-title">' + cat.name + '</h3>' +
-                '<p class="cat-desc">' + cat.desc + '</p>' +
+            '<li class="ledger-row">' +
+              '<span class="item-num">' + padNum(idx + 1) + '</span>' +
+              '<div class="item-body">' +
+                '<div class="item-head">' +
+                  '<div class="item-title-group">' +
+                    '<span class="item-name">' + item.name + '</span>' +
+                    '<span class="item-cat">' + entry.catName + '</span>' +
+                  '</div>' +
+                  '<div class="status-line">' +
+                    '<span class="s-dot ' + item.status + '" aria-hidden="true"></span>' +
+                    '<span class="s-label ' + item.status + '">' + item.statusLabel + '</span>' +
+                  '</div>' +
+                '</div>' +
+                '<p class="item-desc">' + item.desc + '</p>' +
+                linksHtml +
               '</div>' +
-              cat.items.map(function (item) {
-                var linksHtml = (item.links || []).map(function (l) {
-                  var ext = l.external ? ' target="_blank" rel="noopener"' : '';
-                  return '<a class="act-link ' + (l.primary ? 'primary' : '') + '" href="' + l.href + '"' + ext + '>' + l.label + '</a>';
-                }).join('');
-                return (
-                  '<div class="ledger-row">' +
-                    '<div>' +
-                      '<div class="item-name">' + item.name + '</div>' +
-                      '<div class="status-line">' +
-                        '<span class="s-dot ' + item.status + '" aria-hidden="true"></span>' +
-                        '<span class="s-label ' + item.status + '">' + item.statusLabel + '</span>' +
-                      '</div>' +
-                    '</div>' +
-                    '<p class="item-desc">' + item.desc + '</p>' +
-                    '<div class="item-actions">' + linksHtml + '</div>' +
-                  '</div>'
-                );
-              }).join('') +
-              (cat.disclaimer ? '<div class="disclaimer-bar">' + cat.disclaimer + '</div>' : '') +
-            '</div>'
+            '</li>'
           );
-        }).join('');
+        }).join('') + '</ol>';
+      }
+
+      function renderLedger() {
+        var visibleCats = activeCategory === 'all'
+          ? CATEGORIES
+          : CATEGORIES.filter(function (c) { return c.id === activeCategory; });
+        var activeCatName = activeCategory === 'all' ? '' : (visibleCats[0] ? visibleCats[0].name : '');
+
+        var liveEntries = [];
+        var wipEntries = [];
+        var disclaimers = [];
+
+        visibleCats.forEach(function (cat) {
+          var hasWipHealth = false;
+          cat.items.forEach(function (item) {
+            var entry = { catId: cat.id, catName: cat.name, item: item };
+            if (item.status === 'live') {
+              liveEntries.push(entry);
+            } else {
+              wipEntries.push(entry);
+              if (cat.disclaimer) hasWipHealth = true;
+            }
+          });
+          if (hasWipHealth && cat.disclaimer) {
+            disclaimers.push('注：' + cat.name + '为' + cat.disclaimer);
+          }
+        });
+
+        wipEntries.sort(function (a, b) {
+          return (STATUS_RANK[a.item.status] || 9) - (STATUS_RANK[b.item.status] || 9);
+        });
+
+        statusTally.innerHTML =
+          '<span class="status-tally-item"><span class="s-dot live" aria-hidden="true"></span>已上线 <strong class="is-accent">' + liveEntries.length + '</strong></span>' +
+          '<span class="status-tally-item"><span class="s-dot dev" aria-hidden="true"></span>进行中 <strong>' + wipEntries.length + '</strong></span>';
+
+        var liveEmptyText = activeCatName ? '「' + activeCatName + '」分类下暂无已上线项目' : '暂无已上线项目';
+        var wipEmptyText = activeCatName ? '「' + activeCatName + '」分类下暂无进行中项目' : '暂无进行中项目';
+
+        ledgerMount.innerHTML =
+          '<div class="ledger-split">' +
+            '<div class="ledger-col is-live" aria-label="已上线项目列表">' +
+              '<div class="col-header">' +
+                '<div class="col-title-wrap">' +
+                  '<h3 class="col-title"><span class="s-dot live" aria-hidden="true"></span>已上线</h3>' +
+                  '<span class="col-sub">可直接安装固件或访问</span>' +
+                '</div>' +
+                '<span class="col-count">' + padNum(liveEntries.length) + ' 项</span>' +
+              '</div>' +
+              (liveEntries.length ? renderRows(liveEntries) : '<div class="col-empty">' + liveEmptyText + '</div>') +
+            '</div>' +
+            '<div class="ledger-col is-wip" aria-label="进行中项目列表">' +
+              '<div class="col-header">' +
+                '<div class="col-title-wrap">' +
+                  '<h3 class="col-title"><span class="s-dot dev" aria-hidden="true"></span>进行中</h3>' +
+                  '<span class="col-sub">开发中 · 设计中 · 规划中</span>' +
+                '</div>' +
+                '<span class="col-count">' + padNum(wipEntries.length) + ' 项</span>' +
+              '</div>' +
+              (wipEntries.length ? renderRows(wipEntries) : '<div class="col-empty">' + wipEmptyText + '</div>') +
+              (disclaimers.length ? '<div class="disclaimer-bar">' + disclaimers.join(' ') + '</div>' : '') +
+            '</div>' +
+          '</div>';
       }
 
       catFilters.addEventListener('click', function (e) {
@@ -1562,13 +1722,6 @@
           b.classList.toggle('is-active', isAct);
           b.setAttribute('aria-selected', isAct ? 'true' : 'false');
         });
-        renderLedger();
-      });
-
-      liveOnlyBtn.addEventListener('click', function () {
-        liveOnly = !liveOnly;
-        liveOnlyBtn.classList.toggle('is-active', liveOnly);
-        liveOnlyBtn.setAttribute('aria-pressed', liveOnly ? 'true' : 'false');
         renderLedger();
       });
 

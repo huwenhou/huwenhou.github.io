@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VibePod One Mini · 语音 Vibe Coding 手持终端 | Robbie IoT Lab</title>
+<meta name="description" content="ESP32-S3 + QCC3040 双芯无屏语音 Vibe Coding 手持设备：标准 MX 十字热插拔轴、EC11 旋钮、1511 微音腔扬声器、蓝牙耳机 A2DP、20 条×60s Opus 环存与 3D 打印外壳文件。">
+<style>
+  :root {
+    --bg: #D9D9D4;
+    --panel: #F4F4F1;
+    --card: #FFFFFF;
+    --dark: #2A2A28;
+    --ink: #2A2A28;
+    --ink-2: #55554F;
+    --ink-3: #6B6B64;
+    --rule: #DCDCD6;
+    --key: #F2B705;
+    --key-ink: #2A2A28;
+    --accent: #EA580C;
+    --accent-dark: #C2410C;
+    --ok: #2F6B3F;
+    --sans: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141413; --panel: #1F1F1D; --card: #262623; --dark: #0E0E0D;
+      --ink: #ECECE7; --ink-2: #BDBDB5; --ink-3: #96968E; --rule: #33332F; --ok: #6CC488;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15.5px; line-height: 1.65; }
+  a { color: inherit; }
+  .board { max-width: 1120px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+  .mod { background: var(--panel); border-radius: 20px; padding: 28px; }
+  .span-12 { grid-column: span 12; }
+  .span-6 { grid-column: span 6; }
+  .span-4 { grid-column: span 4; }
+
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 28px; min-height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; text-decoration: none; }
+  .led { width: 14px; height: 14px; border-radius: 50%; background: var(--key); flex: none; box-shadow: inset 0 -2px 0 rgba(0,0,0,.18); }
+  .badge { font-family: var(--mono); font-size: 12.5px; color: var(--ink-2); border: 1px solid var(--rule); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+
+  .eyebrow { font-family: var(--mono); font-size: 12.5px; font-weight: 700; letter-spacing: 1px; color: var(--accent); margin: 0 0 10px; }
+  h1 { margin: 0 0 12px; font-size: clamp(28px, 3.8vw, 42px); line-height: 1.18; letter-spacing: -.4px; }
+  h2 { margin: 0 0 14px; font-size: 20px; line-height: 1.25; }
+  .lead { margin: 0 0 24px; color: var(--ink-2); max-width: 48em; font-size: 16px; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; min-height: 46px;
+    border-radius: 12px; font-weight: 700; font-size: 15px; text-decoration: none; transition: transform .08s, opacity .15s;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--accent); color: #fff; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
+  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-key { background: var(--key); color: var(--key-ink); box-shadow: inset 0 -3px 0 rgba(0,0,0,.14); }
+  .btn-ghost { background: var(--card); color: var(--ink); border: 1px solid var(--rule); }
+  .btn-ghost:hover { border-color: var(--accent); }
+
+  .specs { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-top: 22px; }
+  .spec { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 14px 16px; }
+  .spec small { display: block; font-size: 12px; color: var(--ink-3); margin-bottom: 4px; }
+  .spec b { font-size: 15px; font-family: var(--mono); }
+
+  .dl-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+  .dl-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--rule); }
+  .dl-list li:last-child { border-bottom: 0; }
+  .dl-list b { font-size: 15px; font-family: var(--mono); }
+  .dl-list small { grid-column: 1 / -1; color: var(--ink-3); font-size: 13.5px; }
+  .dl-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; background: var(--dark); color: #F4F4F1; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .dl-btn:hover { background: var(--accent); }
+
+  ul.clean { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 14.5px; }
+  ul.clean li { margin-bottom: 7px; }
+  code { font-family: var(--mono); font-size: 12.5px; background: var(--card); border: 1px solid var(--rule); padding: 1px 6px; border-radius: 5px; }
+
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rule); }
+  th { font-size: 12px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .4px; }
+  td:first-child { font-family: var(--mono); font-weight: 700; white-space: nowrap; }
+
+  .alert { background: color-mix(in srgb, var(--accent) 10%, var(--card)); border-left: 4px solid var(--accent); padding: 12px 16px; border-radius: 8px; font-size: 13.5px; color: var(--ink-2); margin-bottom: 16px; }
+
+  footer.mod { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 20px 28px; font-size: 14px; color: var(--ink-3); }
+  @media (max-width: 860px) {
+    .span-6, .span-4 { grid-column: span 12; }
+    .board { padding: 12px; gap: 12px; }
+    .mod { padding: 22px 18px; border-radius: 16px; }
+    .nav { padding: 0 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="board">
+  <header class="mod nav span-12">
+    <a class="brand" href="/"><span class="led" aria-hidden="true"></span>Robbie IoT Lab</a>
+    <span class="badge">VibePod One Mini · V1.0 设计中</span>
+  </header>
+
+  <section class="mod span-12">
+    <p class="eyebrow">ESP32-S3-N16R8 + QCC3040 · 双芯无屏 · 标准 MX 十字(+)热插拔轴</p>
+    <h1>语音 Vibe Coding 手持终端（VibePod One Mini）</h1>
+    <p class="lead">一款极致紧凑的掌心级语音编程与多语种实时翻译手持终端。采用 <strong>ESP32-S3 + QCC3040 经典蓝牙音频发射双芯架构</strong>，支持插电脑免驱 USB HID 打字输入 IDE、蓝牙耳机 A2DP 收听与 1511 微音腔外放切换、内置 Flash 循环存储最近 20 条（≤60s）Opus 语音，以及全网极易采购的标准 MX 十字（+）热插拔机械键与加强挂绳孔。</p>
+
+    <div class="actions">
+      <a class="btn btn-primary" href="./3d.html">🧊 全屏 3D 外壳与十字轴预览</a>
+      <a class="btn btn-key" href="#stl-files">⬇ 下载 3D 打印 STL 文件</a>
+      <a class="btn btn-ghost" href="./README_3D_PRINT.md" target="_blank">📄 打印与五金装配指南</a>
+      <a class="btn btn-ghost" href="/">← 返回 Robbie IoT Lab</a>
+    </div>
+
+    <div class="specs">
+      <div class="spec"><small>整机尺寸（含挂绳耳）</small><b>70 × 46 × 17.5 mm</b></div>
+      <div class="spec"><small>主控芯片（USB HID / Wi-Fi / BLE）</small><b>ESP32-S3-N16R8</b></div>
+      <div class="spec"><small>蓝牙耳机音频发射</small><b>QCC3040 BT5.2 A2DP</b></div>
+      <div class="spec"><small>标准键盘按键</small><b>3× MX 十字(+) 热插拔</b></div>
+      <div class="spec"><small>语音循环存储</small><b>20 条 × ≤60s (3.6MB)</b></div>
+      <div class="spec"><small>无屏交互反馈</small><b>5 灯微导光条 + 语音播报</b></div>
+    </div>
+  </section>
+
+  <!-- 3D Print Files Download -->
+  <section class="mod span-6" id="stl-files">
+    <h2>3D 打印外壳文件（100% Watertight STL）</h2>
+    <div class="alert">全部 STL 已自动放平贴底并通过闭合流形校验，可直接提交<strong>嘉立创三维猴 8001 高透光敏树脂 SLA</strong> 或导入 Bambu Studio / Cura 切片打印。</div>
+    <ul class="dl-list">
+      <li>
+        <b>01_front_shell.stl</b>
+        <a class="dl-btn" href="./stl/01_front_shell.stl" download>⬇ 下载</a>
+        <small>前壳（集成 1.5mm 标准 MX 定位板、14.15mm 轴孔、2U 卫星轴槽、1511 喇叭格栅、硅麦密封柱、5+1 导光孔、加强挂绳孔、4×M2 螺母孔）</small>
+      </li>
+      <li>
+        <b>02_rear_shell.stl</b>
+        <a class="dl-btn" href="./stl/02_rear_shell.stl" download>⬇ 下载</a>
+        <small>后壳（子母止口防漏光唇边、4×M2 沉头孔与 PCB 支撑柱、600mAh 电池限位筋、USB-C / 拨动开关 / EC11 轴槽、复位孔）</small>
+      </li>
+      <li>
+        <b>03_knurled_knob_ec11.stl</b>
+        <a class="dl-btn" href="./stl/03_knurled_knob_ec11.stl" download>⬇ 下载</a>
+        <small>Ø11.5mm 32 齿滚花旋钮帽（适配标准 EC11 Ø6mm D 型半轴）</small>
+      </li>
+      <li>
+        <b>04_light_pipe_bar.stl</b>
+        <a class="dl-btn" href="./stl/04_light_pipe_bar.stl" download>⬇ 下载</a>
+        <small>5+1 一体透明导光柱（透明树脂打印后卡入前壳背面）</small>
+      </li>
+      <li>
+        <b>00_assembled_reference.stl</b>
+        <a class="dl-btn" href="./stl/00_assembled_reference.stl" download>⬇ 参考件</a>
+        <small>整机合盖装配参考模型（仅供三维软件核对间隙，勿整块打印）</small>
+      </li>
+      <li>
+        <b>vibepod_mini_enclosure.scad</b>
+        <a class="dl-btn" href="./vibepod_mini_enclosure.scad" download>⬇ OpenSCAD</a>
+        <small>全参数化源码（另附 <a href="./generate_enclosure_stls.py" download>Python manifold3d 脚本</a>），方便微调打印公差</small>
+      </li>
+    </ul>
+  </section>
+
+  <!-- Hardware Highlights & Screenless UX -->
+  <section class="mod span-6">
+    <h2>核心硬件与 V1.0 无屏交互设计</h2>
+    <ul class="clean">
+      <li><strong>双芯零干扰并发</strong>：<code>ESP32-S3-WROOM-1-N16R8</code> 负责 Wi-Fi 流式翻译、BLE 设置 App、本地 VAD 降噪与原生 USB-C 免驱键盘打字；独立 <code>QCC3040 / FSC-BT1036B</code> 通过 <code>I2S1</code> 直推经典蓝牙 A2DP 耳机，双 2.4GHz 天线 90° 正交布局，外放时切断蓝牙芯片供电省电。</li>
+      <li><strong>标准 MX 十字（+）易采购方案</strong>：PCB 采用嘉立创贴片现货凯华热插拔座 <code>CPG151101S11</code>（<code>1.6mm</code> 4 层沉金板），按标准 <code>19.05mm</code> 键距排布 <code>1U × 2 + 2U</code>（带 PCB 卫星轴），支持任意 Cherry / 佳达隆 / 凯华静音轴与十字键帽。</li>
+      <li><strong>20 条 × ≤60s 语音环存</strong>：Opus 24kbps 下单条 60s 仅 <code>180KB</code>，20 条极限仅占 <code>3.6MB</code>，直接存入内置 <code>16MB Flash</code> 的 <code>6.5MB LittleFS</code> 循环分区，省去外挂存储芯片。</li>
+      <li><strong>无屏三层反馈</strong>：顶部 5 颗导光柱按 12s/颗显示 60s 录音倒计时（50s 起红灯快闪预警），待机显示音量/语种色码；旋钮翻阅 20 条记录伴随短语音播报；BLE 配套设置 App 管理 Wi-Fi 配网、蓝牙耳机扫描配对、多语种组合与 20 条文本记录。</li>
+      <li><strong>装配五金</strong>：<code>M2×3×OD3.5mm</code> 滚花铜螺母 ×4 + <code>M2×5mm</code> 不锈钢沉头螺丝 ×4（SLA 树脂壳用少量 UV 胶粘接螺母，勿高温热熔）。</li>
+    </ul>
+  </section>
+
+  <!-- GPIO Pinout Table -->
+  <section class="mod span-12">
+    <h2>ESP32-S3-WROOM-1-N16R8 零冲突 GPIO 引脚分配（4 层板 42 × 64 × 1.6 mm）</h2>
+    <div class="alert">硬件避坑红线：<code>GPIO35 / 36 / 37</code> 被内部 8MB Octal PSRAM 占用，严禁外接；<code>GPIO45 / 46 / 3</code> 为 Strapping 脚请避开；<code>GPIO19 / 20</code> 直连原生 USB-C，省去 CH343P 串口芯片。</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>GPIO</th><th>信号名</th><th>连接外设</th><th>电路与布线要点</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>GPIO19 / 20</td><td>USB_D- / D+</td><td>原生 USB-C（HID + 烧录）</td><td>串 22Ω + USBLC6-2SC6 ESD；CC1/CC2 各 5.1kΩ 下拉</td></tr>
+          <tr><td>GPIO4 / 5 / 6 / 7</td><td>I2S0_CLK/WS/DO/DI</td><td>INMP441 硅麦 + NS4168 功放</td><td>串 33Ω 阻尼电阻包地走线；硅麦由独立低噪 RT9013 LDO 供电</td></tr>
+          <tr><td>GPIO15</td><td>AMP_SD</td><td>NS4168 功放静音使能</td><td>100kΩ 下拉，开机及蓝牙耳机模式下彻底关断防底噪</td></tr>
+          <tr><td>GPIO16 / 17 / 18</td><td>I2S1_CLK/WS/DO</td><td>QCC3040 / FSC-BT1036B</td><td>独立 I2S 数字音频直输蓝牙 5.2 A2DP 发射模块</td></tr>
+          <tr><td>GPIO8 / 9 / 10</td><td>UART1 + BT_PWR_EN</td><td>QCC3040 AT 控制 + 供电开关</td><td>App 经 ESP32 遥控扫描/配对蓝牙耳机；外放时由 P-MOS 断电省电</td></tr>
+          <tr><td>GPIO11 / 12 / 13</td><td>KEY1 / KEY2 / KEY3</td><td>3× CPG151101S11 MX 热插拔座</td><td>10kΩ 上拉 + RC 消抖 + ESD，支持 Deep Sleep 唤醒</td></tr>
+          <tr><td>GPIO38 / 39 / 40</td><td>ENC_A / B / SW</td><td>迷你 EC11 旋钮编码器</td><td>10kΩ 上拉 + 1kΩ/22nF 滤波，接硬件 PCNT 计数防丢步</td></tr>
+          <tr><td>GPIO48</td><td>RGB_DATA</td><td>5 灯状态条 + 3 颗反贴轴灯</td><td>串联 8 颗 SK6812MINI-E，串 330Ω 电阻</td></tr>
+          <tr><td>GPIO41 / 42</td><td>I2C_SDA / SCL</td><td>MAX17048 电量计</td><td>4.7kΩ 上拉，实时监测 600mAh 锂电电量（备用分压 GPIO1）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="mod span-12">
+    <span>Robbie IoT Lab · 上海 · VibePod One Mini V1.0</span>
+    <a href="/">返回首页 io.huwenhou.com</a>
+  </footer>
+</div>
+</body>
+</html>

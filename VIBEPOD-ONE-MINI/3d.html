@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VibePod One Mini · 3D 外壳与标准 MX 十字轴预览 | Robbie IoT Lab</title>
+  <style>
+    :root {
+      --background: #10151d;
+      --card: #18202c;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --border: rgba(148, 163, 184, 0.24);
+      --primary: #ea580c;
+      --primary-foreground: #ffffff;
+      --secondary: rgba(148, 163, 184, 0.16);
+      --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #ebeef2;
+        --card: #ffffff;
+        --foreground: #0f172a;
+        --muted-foreground: #475569;
+        --border: rgba(15, 23, 42, 0.14);
+        --primary: #ea580c;
+        --primary-foreground: #ffffff;
+        --secondary: rgba(15, 23, 42, 0.08);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden;
+      background: var(--background); color: var(--foreground);
+      font-family: var(--sans); font-size: 14px;
+      user-select: none; -webkit-user-select: none;
+    }
+    #gl-canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+    #gl-canvas:active { cursor: grabbing; }
+    #callout-svg, #callout-labels { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 10; overflow: hidden; }
+    .callout-box {
+      position: fixed; padding: 6px 10px; border-radius: 8px;
+      border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+      font-size: 12px; color: var(--foreground);
+    }
+    .glass-panel {
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--card) 84%, transparent);
+      border: 1px solid var(--border); border-radius: 14px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.22);
+    }
+    header.hud-top-left {
+      position: fixed; top: 12px; left: 12px; z-index: 20;
+      display: flex; flex-direction: column; gap: 6px; max-width: min(540px, calc(100vw - 150px));
+    }
+    .title-card { padding: 10px 14px; }
+    .title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dot-orange { width: 10px; height: 10px; border-radius: 50%; background: #f97316; box-shadow: 0 0 8px rgba(249,115,22,0.85); flex: none; }
+    .title-card h1 { margin: 0; font-size: 14px; font-weight: 700; }
+    .dim-badge { font-family: var(--mono); font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(249,115,22,0.16); color: #f97316; border: 1px solid rgba(249,115,22,0.35); }
+    .back-link { font-size: 12px; font-weight: 600; color: var(--foreground); text-decoration: none; padding: 2px 8px; border-radius: 6px; background: var(--secondary); }
+    .back-link:hover { background: var(--primary); color: #fff; }
+    .subtitle { margin: 5px 0 0; font-size: 12px; color: var(--muted-foreground); line-height: 1.4; }
+    #voice-toast { padding: 6px 12px; font-size: 12px; display: flex; align-items: center; gap: 8px; opacity: 0; transition: opacity .25s; pointer-events: none; width: fit-content; }
+
+    .hud-top-right {
+      position: fixed; top: 12px; right: 12px; z-index: 20;
+      display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 58vw;
+    }
+    .bar-group { padding: 4px; display: flex; align-items: center; gap: 4px; overflow-x: auto; }
+    button { font-family: inherit; cursor: pointer; border: 0; background: transparent; color: var(--foreground); }
+    .view-btn, .icon-btn, .shell-btn {
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; transition: background .15s, opacity .15s;
+    }
+    .view-btn:hover, .icon-btn:hover { background: var(--secondary); }
+    .view-btn.active, .icon-btn.active { background: var(--primary); color: var(--primary-foreground); }
+    .shell-btn { background: var(--secondary); border: 1px solid var(--border); }
+    .shell-btn.active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+    .icon-btn svg { width: 14px; height: 14px; }
+    .hidden { display: none !important; }
+
+    aside.sim-panel {
+      position: fixed; left: 12px; top: 112px; z-index: 20;
+      padding: 12px; width: 240px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .sim-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 6px; font-size: 12px; font-weight: 700; }
+    .sim-stack { display: flex; flex-direction: column; gap: 6px; }
+    .sim-btn {
+      width: 100%; padding: 7px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      background: var(--secondary); color: var(--foreground);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .sim-btn.ptt { background: rgba(249,115,22,0.16); border: 1px solid rgba(249,115,22,0.45); padding: 9px 10px; }
+    .sim-btn:active { transform: scale(0.98); }
+    .sim-btn kbd { font-family: var(--mono); opacity: .75; }
+    .sim-sec { border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .sim-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted-foreground); }
+    .sim-btn-row { display: flex; gap: 6px; }
+    .sim-mini-btn {
+      flex: 1; padding: 6px 8px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      background: var(--secondary); color: var(--foreground); text-align: center;
+    }
+    .sim-mini-btn.active, .sim-mini-btn.accent { background: var(--primary); color: #fff; }
+
+    footer.dock {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 20;
+      width: calc(100vw - 24px); max-width: 780px;
+    }
+    .dock-inner {
+      padding: 10px 14px; border-radius: 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .dock-group { display: flex; align-items: center; gap: 8px; overflow-x: auto; }
+    .dock-label { font-size: 12px; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; }
+    .dock-div { width: 1px; height: 22px; background: var(--border); }
+    .explode-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 210px; max-width: 280px; }
+    .explode-wrap input { flex: 1; accent-color: var(--primary); cursor: pointer; }
+    #explode-val { font-family: var(--mono); font-size: 12px; width: 36px; text-align: right; }
+
+    @media (max-width: 980px) { aside.sim-panel { display: none; } }
+    @media (max-width: 720px) { .desk-only, .subtitle, .dock-div { display: none !important; } }
+  </style>
+</head>
+<body>
+  <canvas id="gl-canvas"></canvas>
+  <svg id="callout-svg"></svg>
+  <div id="callout-labels"></div>
+
+  <header class="hud-top-left">
+    <div class="glass-panel title-card">
+      <div class="title-row">
+        <a class="back-link" href="./">← 项目页</a>
+        <span class="dot-orange"></span>
+        <h1>VibePod One Mini · 标准 MX 十字轴版</h1>
+        <span class="dim-badge">70×46×17.5 mm</span>
+      </div>
+      <p class="subtitle">标准 MX 十字(+)热插拔轴 (1U×2 + 2U卫星轴) · 双芯 ESP32-S3 + QCC3040 · 挂绳孔 · 拖动爆炸滑块可看十字轴芯</p>
+    </div>
+    <div id="voice-toast" class="glass-panel">
+      <span style="color:#f97316;font-weight:700">🔊</span>
+      <span id="voice-toast-text"></span>
+    </div>
+  </header>
+
+  <div class="hud-top-right">
+    <div class="glass-panel bar-group">
+      <button data-view="iso" class="view-btn active">等轴测</button>
+      <button data-view="front" class="view-btn">正面</button>
+      <button data-view="mx" class="view-btn">十字轴特写</button>
+      <button data-view="back" class="view-btn desk-only">双芯背面</button>
+      <button data-view="lanyard" class="view-btn desk-only">挂绳/旋钮</button>
+    </div>
+    <div class="glass-panel bar-group">
+      <button id="btn-callouts" class="icon-btn" title="开关结构标注">标注</button>
+      <button id="btn-autorotate" class="icon-btn" title="自动旋转">自转</button>
+      <button id="btn-fullscreen" class="icon-btn active" title="切换全屏">
+        <svg id="fs-icon-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        <svg id="fs-icon-exit" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+        <span id="fs-label">全屏</span>
+      </button>
+    </div>
+  </div>
+
+  <aside class="glass-panel sim-panel">
+    <div class="sim-head">
+      <span>无屏硬件交互模拟</span>
+      <span id="sim-timer" style="font-family:var(--mono);color:#10b981">00s / 60s</span>
+    </div>
+    <div class="sim-stack">
+      <button id="sim-k1" class="sim-btn ptt"><span>K1 按住说话 (2U 十字键)</span><kbd>1</kbd></button>
+      <button id="sim-k2" class="sim-btn"><span id="lang-btn-txt">K2 语种: 中→英</span><kbd>2</kbd></button>
+      <button id="sim-k3" class="sim-btn"><span id="out-btn-txt">K3 通道: 蓝牙耳机</span><kbd>3</kbd></button>
+    </div>
+    <div class="sim-sec">
+      <div class="sim-row"><span>EC11 旋钮 (20条环存)</span><span id="rec-counter" style="font-family:var(--mono);color:var(--foreground)">#18/20</span></div>
+      <div class="sim-btn-row">
+        <button id="sim-knob-ccw" class="sim-mini-btn">↺ 上一条</button>
+        <button id="sim-knob-press" class="sim-mini-btn" style="flex:0.7">按压</button>
+        <button id="sim-knob-cw" class="sim-mini-btn">下一条 ↻</button>
+      </div>
+    </div>
+    <div class="sim-sec">
+      <div class="sim-btn-row">
+        <button id="btn-keycaps" class="sim-mini-btn">拔键帽看十字轴</button>
+        <button id="btn-strap" class="sim-mini-btn active" style="flex:0.45">手绳</button>
+      </div>
+    </div>
+  </aside>
+
+  <footer class="dock">
+    <div class="glass-panel dock-inner">
+      <div class="dock-group">
+        <span class="dock-label">外壳材质</span>
+        <button data-shell="crystal" class="shell-btn active">高透晶莹 PC</button>
+        <button data-shell="smoked" class="shell-btn">烟灰半透</button>
+        <button data-shell="aluminum" class="shell-btn">CNC 深空灰</button>
+        <button data-shell="retro" class="shell-btn">工业白+橙</button>
+      </div>
+      <div class="dock-div"></div>
+      <div class="explode-wrap">
+        <span class="dock-label">结构爆炸</span>
+        <input id="explode-slider" type="range" min="0" max="100" value="0" />
+        <span id="explode-val">0%</span>
+      </div>
+    </div>
+  </footer>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. Column-Major 3D Matrix Math
+  // =========================================================================
+  const M4 = {
+    identity() { const m = new Float32Array(16); m[0]=m[5]=m[10]=m[15]=1; return m; },
+    multiply(a, b) {
+      const out = new Float32Array(16);
+      for (let c = 0; c < 4; c++) {
+        for (let r = 0; r < 4; r++) {
+          out[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+        }
+      }
+      return out;
+    },
+    translate(x, y, z) { const m = M4.identity(); m[12]=x; m[13]=y; m[14]=z; return m; },
+    rotateX(rad) { const m = M4.identity(), c=Math.cos(rad), s=Math.sin(rad); m[5]=c; m[6]=s; m[9]=-s; m[10]=c; return m; },
+    rotateY(rad) { const m = M4.identity(), c=Math.cos(rad), s=Math.sin(rad); m[0]=c; m[2]=-s; m[8]=s; m[10]=c; return m; },
+    rotateZ(rad) { const m = M4.identity(), c=Math.cos(rad), s=Math.sin(rad); m[0]=c; m[1]=s; m[4]=-s; m[5]=c; return m; },
+    perspective(fovY, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovY / 2), nf = 1 / (near - far);
+      const m = new Float32Array(16);
+      m[0]=f/aspect; m[5]=f; m[10]=(far+near)*nf; m[11]=-1; m[14]=(2*far*near)*nf;
+      return m;
+    },
+    lookAt(eye, target, up) {
+      let zx = eye[0]-target[0], zy = eye[1]-target[1], zz = eye[2]-target[2];
+      let len = Math.hypot(zx, zy, zz) || 1; zx/=len; zy/=len; zz/=len;
+      let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+      len = Math.hypot(xx, xy, xz) || 1; xx/=len; xy/=len; xz/=len;
+      const yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+      const m = new Float32Array(16);
+      m[0]=xx; m[4]=xy; m[8]=xz;  m[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]);
+      m[1]=yx; m[5]=yy; m[9]=yz;  m[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]);
+      m[2]=zx; m[6]=zy; m[10]=zz; m[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]);
+      m[15]=1;
+      return m;
+    },
+    normalMat3(m) {
+      const a00=m[0],a01=m[1],a02=m[2], a10=m[4],a11=m[5],a12=m[6], a20=m[8],a21=m[9],a22=m[10];
+      const b01 = a22*a11 - a12*a21, b11 = -a22*a10 + a12*a20, b21 = a21*a10 - a11*a20;
+      let det = a00*b01 + a01*b11 + a02*b21;
+      if (Math.abs(det) < 1e-8) det = 1;
+      const inv = 1.0 / det;
+      return new Float32Array([
+        b01*inv, (-a22*a01+a02*a21)*inv, (a12*a01-a02*a11)*inv,
+        b11*inv, (a22*a00-a02*a20)*inv,  (-a12*a00+a02*a10)*inv,
+        b21*inv, (-a21*a00+a01*a20)*inv, (a11*a00-a01*a10)*inv
+      ]);
+    },
+    transformPoint(m, p) {
+      const x=p[0], y=p[1], z=p[2];
+      const w = m[3]*x + m[7]*y + m[11]*z + m[15];
+      return [(m[0]*x+m[4]*y+m[8]*z+m[12])/(w||1), (m[1]*x+m[5]*y+m[9]*z+m[13])/(w||1), (m[2]*x+m[6]*y+m[10]*z+m[14])/(w||1), w];
+    }
+  };
+
+  // =========================================================================
+  // 2. WebGL Studio Engine + 16x Anisotropic Filtering + HiDPI (up to 3x)
+  // =========================================================================
+  const canvas = document.getElementById('gl-canvas');
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false, depth: true, powerPreference: 'high-performance' });
+  if (!gl) { document.body.innerHTML = '<div class="p-8 text-center">您的浏览器不支持 WebGL 3D 渲染。</div>'; return; }
+
+  const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('MOZ_EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+  const maxAniso = anisoExt ? Math.min(gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT), 16) : 1;
+
+  const VS = `
+    attribute vec3 aPosition;
+    attribute vec3 aNormal;
+    attribute vec2 aTexCoord;
+    uniform mat4 uModel;
+    uniform mat4 uViewProj;
+    uniform mat3 uNormalMat;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying vec2 vUv;
+    void main() {
+      vec4 wp = uModel * vec4(aPosition, 1.0);
+      vWorldPos = wp.xyz;
+      vNormal = normalize(uNormalMat * aNormal);
+      vUv = aTexCoord;
+      gl_Position = uViewProj * wp;
+    }
+  `;
+
+  const FS = `
+    precision highp float;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying vec2 vUv;
+    uniform vec3 uCameraPos;
+    uniform vec4 uColor;
+    uniform float uMetallic;
+    uniform float uRoughness;
+    uniform float uEmissive;
+    uniform float uGlassFresnel;
+    uniform float uUseTex;
+    uniform sampler2D uTexture;
+    uniform vec3 uSkyColor;
+    uniform vec3 uGroundColor;
+
+    void main() {
+      vec3 N = normalize(vNormal);
+      if (!gl_FrontFacing) N = -N;
+      vec3 V = normalize(uCameraPos - vWorldPos);
+
+      vec4 tex = texture2D(uTexture, vUv);
+      vec3 baseColor = mix(uColor.rgb, tex.rgb * uColor.rgb, uUseTex);
+      float alpha = uColor.a * mix(1.0, tex.a, uUseTex);
+
+      vec3 L1 = normalize(vec3(0.65, 0.86, 0.72));
+      vec3 L2 = normalize(vec3(-0.75, 0.42, 0.55));
+      vec3 L3 = normalize(vec3(0.15, -0.35, -0.92));
+
+      vec3 C1 = vec3(1.06, 1.03, 0.99);
+      vec3 C2 = vec3(0.48, 0.58, 0.74);
+      vec3 C3 = vec3(0.64, 0.74, 0.88);
+
+      float NdotL1 = max(dot(N, L1), 0.0);
+      float NdotL2 = max(dot(N, L2), 0.0);
+      float NdotL3 = max(dot(N, L3), 0.0);
+
+      float hemi = N.y * 0.5 + 0.5;
+      vec3 ambient = mix(uGroundColor, uSkyColor, hemi) * baseColor * (1.0 - 0.35 * uMetallic);
+
+      float shininess = mix(185.0, 12.0, clamp(uRoughness, 0.03, 1.0));
+      vec3 specColor = mix(vec3(0.96), baseColor, uMetallic);
+
+      float spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0), shininess) * (1.28 - 0.7 * uRoughness);
+      float spec2 = pow(max(dot(N, normalize(L2 + V)), 0.0), shininess * 0.7) * (0.55 - 0.3 * uRoughness);
+      float spec3 = pow(max(dot(N, normalize(L3 + V)), 0.0), shininess * 0.8) * (0.65 - 0.3 * uRoughness);
+
+      float NdotV = max(dot(N, V), 0.0);
+      float fresnel = pow(1.0 - NdotV, 3.3);
+
+      vec3 diffuse = baseColor * (1.0 - 0.68 * uMetallic) * (C1 * NdotL1 * 0.78 + C2 * NdotL2 * 0.42 + C3 * NdotL3 * 0.32);
+      vec3 specular = specColor * (C1 * spec1 + C2 * spec2 + C3 * spec3);
+      vec3 rim = mix(vec3(0.86, 0.94, 1.0), baseColor + 0.3, uMetallic) * fresnel * (0.28 + 0.66 * uGlassFresnel + 0.25 * uMetallic);
+
+      vec3 lit = ambient + diffuse + specular + rim;
+      vec3 finalRGB = mix(lit, baseColor * (1.08 + 0.14 * NdotL1) + specular * 0.2, uEmissive);
+
+      if (uGlassFresnel > 0.01) {
+        alpha = clamp(alpha + fresnel * uGlassFresnel * 0.60 + spec1 * 0.36, 0.0, 0.94);
+      }
+
+      finalRGB = finalRGB / (finalRGB + vec3(0.18)) * 1.15;
+      gl_FragColor = vec4(finalRGB, alpha);
+    }
+  `;
+
+  function compileShader(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
+  gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  const LOC = {
+    pos: gl.getAttribLocation(prog, 'aPosition'),
+    norm: gl.getAttribLocation(prog, 'aNormal'),
+    uv: gl.getAttribLocation(prog, 'aTexCoord'),
+    uModel: gl.getUniformLocation(prog, 'uModel'),
+    uViewProj: gl.getUniformLocation(prog, 'uViewProj'),
+    uNormalMat: gl.getUniformLocation(prog, 'uNormalMat'),
+    uCameraPos: gl.getUniformLocation(prog, 'uCameraPos'),
+    uColor: gl.getUniformLocation(prog, 'uColor'),
+    uMetallic: gl.getUniformLocation(prog, 'uMetallic'),
+    uRoughness: gl.getUniformLocation(prog, 'uRoughness'),
+    uEmissive: gl.getUniformLocation(prog, 'uEmissive'),
+    uGlassFresnel: gl.getUniformLocation(prog, 'uGlassFresnel'),
+    uUseTex: gl.getUniformLocation(prog, 'uUseTex'),
+    uTexture: gl.getUniformLocation(prog, 'uTexture'),
+    uSkyColor: gl.getUniformLocation(prog, 'uSkyColor'),
+    uGroundColor: gl.getUniformLocation(prog, 'uGroundColor'),
+  };
+
+  const whiteTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, whiteTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255,255,255,255]));
+
+  function uploadCanvasTexture(cvs, existing = null) {
+    const tex = existing || gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cvs);
+    const pow2 = (v) => (v & (v - 1)) === 0;
+    if (pow2(cvs.width) && pow2(cvs.height)) {
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    } else {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (anisoExt) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+    return tex;
+  }
+
+  // =========================================================================
+  // 3. Procedural 3D Mesh Builders (Including Authentic MX Cross-Stem `+`!)
+  // =========================================================================
+  function createMesh(positions, normals, uvs, indices) {
+    const makeBuf = (target, arr) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(target, b);
+      gl.bufferData(target, arr, gl.STATIC_DRAW);
+      return b;
+    };
+    return {
+      posBuf: makeBuf(gl.ARRAY_BUFFER, new Float32Array(positions)),
+      normBuf: makeBuf(gl.ARRAY_BUFFER, new Float32Array(normals)),
+      uvBuf: makeBuf(gl.ARRAY_BUFFER, new Float32Array(uvs)),
+      idxBuf: makeBuf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices)),
+      count: indices.length
+    };
+  }
+
+  function pushQuad(pos, norm, uv, idx, p0, p1, p2, p3, n, t0, t1, t2, t3) {
+    const e1 = [p1[0]-p0[0], p1[1]-p0[1], p1[2]-p0[2]];
+    const e2 = [p2[0]-p0[0], p2[1]-p0[1], p2[2]-p0[2]];
+    const dot = (e1[1]*e2[2]-e1[2]*e2[1])*n[0] + (e1[2]*e2[0]-e1[0]*e2[2])*n[1] + (e1[0]*e2[1]-e1[1]*e2[0])*n[2];
+    const base = pos.length / 3;
+    const pts = [p0, p1, p2, p3], uvs = [t0||[0,0], t1||[1,0], t2||[1,1], t3||[0,1]];
+    for (let i = 0; i < 4; i++) {
+      pos.push(pts[i][0], pts[i][1], pts[i][2]);
+      norm.push(n[0], n[1], n[2]);
+      uv.push(uvs[i][0], uvs[i][1]);
+    }
+    if (dot >= 0) idx.push(base, base+1, base+2, base, base+2, base+3);
+    else          idx.push(base, base+2, base+1, base, base+3, base+2);
+  }
+
+  function appendBox(pos, norm, uv, idx, cx, cy, cz, w, h, d) {
+    const x0=cx-w/2, x1=cx+w/2, y0=cy-h/2, y1=cy+h/2, z0=cz-d/2, z1=cz+d/2;
+    pushQuad(pos,norm,uv,idx, [x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1], [0,0,1], [0,0],[1,0],[1,1],[0,1]);
+    pushQuad(pos,norm,uv,idx, [x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0], [0,0,-1], [0,0],[1,0],[1,1],[0,1]);
+    pushQuad(pos,norm,uv,idx, [x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0], [0,1,0]);
+    pushQuad(pos,norm,uv,idx, [x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1], [0,-1,0]);
+    pushQuad(pos,norm,uv,idx, [x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1], [1,0,0]);
+    pushQuad(pos,norm,uv,idx, [x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0], [-1,0,0]);
+  }
+
+  function buildBox(w, h, d) {
+    const pos=[], norm=[], uv=[], idx=[];
+    appendBox(pos, norm, uv, idx, 0, 0, 0, w, h, d);
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  // Authentic Standard Cherry MX Cross-Stem (`+` 十字轴芯: 4.1mm span, 1.15mm arm width, 4.0mm tall!)
+  function buildMXCrossStem(S) {
+    const pos=[], norm=[], uv=[], idx=[];
+    // Inner slider base collar
+    appendBox(pos, norm, uv, idx, 0, 0, -1.2*S, 6.2*S, 5.4*S, 2.2*S);
+    // Iconic `+` Cross Stem (Horizontal arm 4.1x1.2mm + Vertical arm 1.2x4.1mm)
+    appendBox(pos, norm, uv, idx, 0, 0,  1.8*S, 4.2*S, 1.25*S, 4.0*S);
+    appendBox(pos, norm, uv, idx, 0, 0,  1.8*S, 1.25*S, 4.2*S, 4.0*S);
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  // Standard MX Switch Upper + Lower Housing (14x14mm base, sloped pyramid top!)
+  function buildMXSwitchHousing(S) {
+    const pos=[], norm=[], uv=[], idx=[];
+    // Lower housing base sitting on PCB (14 x 14 x 5.2 mm)
+    appendBox(pos, norm, uv, idx, 0, 0, 0, 14.0*S, 14.0*S, 5.0*S);
+    // Flange rim resting on 1.5mm switch plate (15.6 x 15.6 x 1.0 mm)
+    appendBox(pos, norm, uv, idx, 0, 0, 2.6*S, 15.4*S, 15.4*S, 0.9*S);
+    // Sloped MX upper housing pyramid (tapered from 13.4mm to 9.2mm)
+    const bx=6.7*S, by=6.7*S, tx=4.6*S, ty=4.6*S, z0=3.0*S, z1=6.6*S;
+    pushQuad(pos,norm,uv,idx, [-tx,-ty,z1],[tx,-ty,z1],[tx,ty,z1],[-tx,ty,z1], [0,0,1]);
+    pushQuad(pos,norm,uv,idx, [-bx,-by,z0],[bx,-by,z0],[tx,-ty,z1],[-tx,-ty,z1], [0,-0.85,0.52]);
+    pushQuad(pos,norm,uv,idx, [bx,-by,z0],[bx,by,z0],[tx,ty,z1],[tx,-ty,z1], [0.85,0,0.52]);
+    pushQuad(pos,norm,uv,idx, [bx,by,z0],[-bx,by,z0],[-tx,ty,z1],[tx,ty,z1], [0,0.85,0.52]);
+    pushQuad(pos,norm,uv,idx, [-bx,by,z0],[-bx,-by,z0],[-tx,-ty,z1],[-tx,ty,z1], [-0.85,0,0.52]);
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  // Standard 2U MX PCB Stabilizer (Left + Right cross-stem towers + steel wire bar!)
+  function buildMXStabilizer2U(S) {
+    const pos=[], norm=[], uv=[], idx=[];
+    const span = 11.9*S; // Exact standard 2U stabilizer half-span (23.8mm total!)
+    for (const sx of [-span, span]) {
+      appendBox(pos, norm, uv, idx, sx, 0, 0.8*S, 5.6*S, 11.0*S, 5.8*S);
+      // Cross stem tip on stabilizer slider
+      appendBox(pos, norm, uv, idx, sx, 0, 5.4*S, 3.8*S, 1.15*S, 3.6*S);
+      appendBox(pos, norm, uv, idx, sx, 0, 5.4*S, 1.15*S, 3.8*S, 3.6*S);
+    }
+    // Steel balance wire bar connecting left & right housings
+    appendBox(pos, norm, uv, idx, 0, 6.2*S, -0.5*S, 24.4*S, 1.4*S, 1.4*S);
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  function buildPlane(w, h, faceBack = false) {
+    const x=w/2, y=h/2, pos=[], norm=[], uv=[], idx=[];
+    if (!faceBack) pushQuad(pos,norm,uv,idx, [-x,-y,0],[x,-y,0],[x,y,0],[-x,y,0], [0,0,1], [0,0],[1,0],[1,1],[0,1]);
+    else           pushQuad(pos,norm,uv,idx, [x,-y,0],[-x,-y,0],[-x,y,0],[x,y,0], [0,0,-1], [0,0],[1,0],[1,1],[0,1]);
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  function buildHollowRingZ(rOuter, rInner, depth, segs = 36) {
+    const hz = depth / 2, pos = [], norm = [], uv = [], idx = [];
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const cm = Math.cos((a0 + a1) * 0.5), sm = Math.sin((a0 + a1) * 0.5);
+      pushQuad(pos,norm,uv,idx, [c0*rOuter,s0*rOuter,hz],[c0*rOuter,s0*rOuter,-hz],[c1*rOuter,s1*rOuter,-hz],[c1*rOuter,s1*rOuter,hz], [cm,sm,0]);
+      pushQuad(pos,norm,uv,idx, [c1*rInner,s1*rInner,hz],[c1*rInner,s1*rInner,-hz],[c0*rInner,s0*rInner,-hz],[c0*rInner,s0*rInner,hz], [-cm,-sm,0]);
+      pushQuad(pos,norm,uv,idx, [c0*rInner,s0*rInner,hz],[c0*rOuter,s0*rOuter,hz],[c1*rOuter,s1*rOuter,hz],[c1*rInner,s1*rInner,hz], [0,0,1]);
+      pushQuad(pos,norm,uv,idx, [c0*rOuter,s0*rOuter,-hz],[c0*rInner,s0*rInner,-hz],[c1*rInner,s1*rInner,-hz],[c1*rOuter,s1*rOuter,-hz], [0,0,-1]);
+    }
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  function buildLanyardCord(rx, ry, tubeR, uSegs = 48, vSegs = 14) {
+    const pos = [], norm = [], uv = [], idx = [];
+    const ringPt = (u) => [Math.cos(u)*rx, Math.sin(u)*ry, Math.sin(u*2)*0.04];
+    const pts = [], tangs = [];
+    for (let i = 0; i < uSegs; i++) {
+      const u = (i / uSegs) * Math.PI * 2, p = ringPt(u), pN = ringPt(u + 0.02);
+      let tx = pN[0]-p[0], ty = pN[1]-p[1], tz = pN[2]-p[2];
+      const tl = Math.hypot(tx, ty, tz) || 1;
+      pts.push(p); tangs.push([tx/tl, ty/tl, tz/tl]);
+    }
+    for (let i = 0; i < uSegs; i++) {
+      const p = pts[i], T = tangs[i];
+      let nx = -T[1], ny = T[0], nz = 0;
+      const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+      const bx = T[1]*nz - T[2]*ny, by = T[2]*nx - T[0]*nz, bz = T[0]*ny - T[1]*nx;
+      for (let j = 0; j < vSegs; j++) {
+        const v = (j / vSegs) * Math.PI * 2, cv = Math.cos(v), sv = Math.sin(v);
+        const cx = nx*cv + bx*sv, cy = ny*cv + by*sv, cz = nz*cv + bz*sv;
+        pos.push(p[0]+cx*tubeR, p[1]+cy*tubeR, p[2]+cz*tubeR);
+        norm.push(cx, cy, cz); uv.push(i/uSegs, j/vSegs);
+      }
+    }
+    for (let i = 0; i < uSegs; i++) {
+      const i1 = (i + 1) % uSegs;
+      for (let j = 0; j < vSegs; j++) {
+        const j1 = (j + 1) % vSegs;
+        const a = i*vSegs+j, b = i1*vSegs+j, c = i1*vSegs+j1, d = i*vSegs+j1;
+        idx.push(a, b, c, a, c, d);
+      }
+    }
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  function buildRoundedSlab(w, h, d, r, cornerSegs = 6, bevel = 0) {
+    const rx = w/2 - r, ry = h/2 - r, ring = [];
+    const corners = [[rx,ry,0,Math.PI/2],[-rx,ry,Math.PI/2,Math.PI],[-rx,-ry,Math.PI,Math.PI*1.5],[rx,-ry,Math.PI*1.5,Math.PI*2]];
+    for (const [cx, cy, a0, a1] of corners) {
+      for (let i = 0; i <= cornerSegs; i++) {
+        const a = a0 + (a1-a0)*(i/cornerSegs);
+        ring.push([cx + Math.cos(a)*r, cy + Math.sin(a)*r, Math.cos(a), Math.sin(a)]);
+      }
+    }
+    const N = ring.length, pos=[], norm=[], uv=[], idx=[], hz = d/2;
+    const b = Math.min(bevel, r*0.45, hz*0.45);
+    const pt = (p, ins, z) => [p[0]-p[2]*ins, p[1]-p[3]*ins, z];
+
+    const fc = pos.length/3; pos.push(0,0,hz); norm.push(0,0,1); uv.push(0.5,0.5);
+    for (let i = 0; i < N; i++) { const p = pt(ring[i], b, hz); pos.push(p[0],p[1],p[2]); norm.push(0,0,1); uv.push(p[0]/w+0.5, p[1]/h+0.5); }
+    for (let i = 0; i < N; i++) idx.push(fc, fc+1+i, fc+1+((i+1)%N));
+
+    const bc = pos.length/3; pos.push(0,0,-hz); norm.push(0,0,-1); uv.push(0.5,0.5);
+    for (let i = 0; i < N; i++) { const p = pt(ring[i], b, -hz); pos.push(p[0],p[1],p[2]); norm.push(0,0,-1); uv.push(0.5-p[0]/w, p[1]/h+0.5); }
+    for (let i = 0; i < N; i++) idx.push(bc, bc+1+((i+1)%N), bc+1+i);
+
+    const bands = b > 0
+      ? [{ins:b,z:hz,nz:0.707,nr:0.707},{ins:0,z:hz-b,nz:0.25,nr:0.968},{ins:0,z:-hz+b,nz:-0.25,nr:0.968},{ins:b,z:-hz,nz:-0.707,nr:0.707}]
+      : [{ins:0,z:hz,nz:0,nr:1},{ins:0,z:-hz,nz:0,nr:1}];
+
+    for (let s = 0; s < bands.length - 1; s++) {
+      const b0 = bands[s], b1 = bands[s+1];
+      for (let i = 0; i < N; i++) {
+        const r0 = ring[i], r1 = ring[(i+1)%N];
+        const verts = [pt(r0,b0.ins,b0.z), pt(r1,b0.ins,b0.z), pt(r1,b1.ins,b1.z), pt(r0,b1.ins,b1.z)];
+        const norms = [[r0[2]*b0.nr,r0[3]*b0.nr,b0.nz],[r1[2]*b0.nr,r1[3]*b0.nr,b0.nz],[r1[2]*b1.nr,r1[3]*b1.nr,b1.nz],[r0[2]*b1.nr,r0[3]*b1.nr,b1.nz]];
+        const base = pos.length/3;
+        for (let k = 0; k < 4; k++) {
+          pos.push(verts[k][0], verts[k][1], verts[k][2]);
+          const nl = Math.hypot(norms[k][0], norms[k][1], norms[k][2]) || 1;
+          norm.push(norms[k][0]/nl, norms[k][1]/nl, norms[k][2]/nl);
+          uv.push(i/N, k>=2?1:0);
+        }
+        idx.push(base, base+3, base+2, base, base+2, base+1);
+      }
+    }
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  function buildHollowFrame(w, h, d, r, wall, cornerSegs = 6) {
+    const makeRing = (rw, rh, rr) => {
+      const rx = rw/2-rr, ry = rh/2-rr, pts = [];
+      const cs = [[rx,ry,0,Math.PI/2],[-rx,ry,Math.PI/2,Math.PI],[-rx,-ry,Math.PI,Math.PI*1.5],[rx,-ry,Math.PI*1.5,Math.PI*2]];
+      for (const [cx, cy, a0, a1] of cs) {
+        for (let i = 0; i <= cornerSegs; i++) {
+          const a = a0 + (a1-a0)*(i/cornerSegs);
+          pts.push([cx+Math.cos(a)*rr, cy+Math.sin(a)*rr, Math.cos(a), Math.sin(a)]);
+        }
+      }
+      return pts;
+    };
+    const outer = makeRing(w, h, r), inner = makeRing(w-wall*2, h-wall*2, Math.max(1.1, r-wall));
+    const N = outer.length, hz = d/2, pos=[], norm=[], uv=[], idx=[];
+    for (let i = 0; i < N; i++) {
+      const j = (i+1)%N, o0 = outer[i], o1 = outer[j], i0 = inner[i], i1 = inner[j];
+      pushQuad(pos,norm,uv,idx, [o0[0],o0[1],hz],[o0[0],o0[1],-hz],[o1[0],o1[1],-hz],[o1[0],o1[1],hz], [(o0[2]+o1[2])*0.5,(o0[3]+o1[3])*0.5,0]);
+      pushQuad(pos,norm,uv,idx, [i1[0],i1[1],hz],[i1[0],i1[1],-hz],[i0[0],i0[1],-hz],[i0[0],i0[1],hz], [-(i0[2]+i1[2])*0.5,-(i0[3]+i1[3])*0.5,0]);
+      pushQuad(pos,norm,uv,idx, [i0[0],i0[1],hz],[o0[0],o0[1],hz],[o1[0],o1[1],hz],[i1[0],i1[1],hz], [0,0,1]);
+      pushQuad(pos,norm,uv,idx, [o0[0],o0[1],-hz],[i0[0],i0[1],-hz],[i1[0],i1[1],-hz],[o1[0],o1[1],-hz], [0,0,-1]);
+    }
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  // Sculpted Standard MX DSA/XDA Keycap (real 7.4mm profile!)
+  function buildMXKeycap(w, h, d, taperX = 0.78, taperY = 0.76) {
+    const bx=w/2, by=h/2, tx=(w*taperX)/2, ty=(h*taperY)/2, z0=-d/2, z1=d/2;
+    const pos=[], norm=[], uv=[], idx=[];
+    pushQuad(pos,norm,uv,idx, [-tx,-ty,z1],[tx,-ty,z1],[tx,ty,z1],[-tx,ty,z1], [0,0,1], [0,0],[1,0],[1,1],[0,1]);
+    pushQuad(pos,norm,uv,idx, [bx,-by,z0],[-bx,-by,z0],[-bx,by,z0],[bx,by,z0], [0,0,-1]);
+    pushQuad(pos,norm,uv,idx, [-bx,-by,z0],[bx,-by,z0],[tx,-ty,z1],[-tx,-ty,z1], [0,-0.88,0.47]);
+    pushQuad(pos,norm,uv,idx, [bx,-by,z0],[bx,by,z0],[tx,ty,z1],[tx,-ty,z1], [0.88,0,0.47]);
+    pushQuad(pos,norm,uv,idx, [bx,by,z0],[-bx,by,z0],[-tx,ty,z1],[tx,ty,z1], [0,0.88,0.47]);
+    pushQuad(pos,norm,uv,idx, [-bx,by,z0],[-bx,-by,z0],[-tx,-ty,z1],[-tx,ty,z1], [-0.88,0,0.47]);
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  function buildCylinderY(rTop, rBot, height, segs = 48, knurlAmp = 0, knurlFreq = 24) {
+    const hy = height/2, pos=[], norm=[], uv=[], idx=[];
+    const rad = (r, a) => r + (knurlAmp > 0 ? Math.sin(a*knurlFreq)*knurlAmp : 0);
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i/segs)*Math.PI*2, a1 = ((i+1)/segs)*Math.PI*2, am = (a0+a1)*0.5;
+      const rt0=rad(rTop,a0), rt1=rad(rTop,a1), rb0=rad(rBot,a0), rb1=rad(rBot,a1);
+      const p0=[Math.cos(a0)*rb0,-hy,Math.sin(a0)*rb0], p1=[Math.cos(a1)*rb1,-hy,Math.sin(a1)*rb1];
+      const p2=[Math.cos(a1)*rt1, hy,Math.sin(a1)*rt1], p3=[Math.cos(a0)*rt0, hy,Math.sin(a0)*rt0];
+      const e1=[p1[0]-p0[0],p1[1]-p0[1],p1[2]-p0[2]], e2=[p3[0]-p0[0],p3[1]-p0[1],p3[2]-p0[2]];
+      let nx=e1[1]*e2[2]-e1[2]*e2[1], ny=e1[2]*e2[0]-e1[0]*e2[2], nz=e1[0]*e2[1]-e1[1]*e2[0];
+      if (nx*Math.cos(am)+nz*Math.sin(am) < 0) { nx=-nx; ny=-ny; nz=-nz; }
+      const nl = Math.hypot(nx,ny,nz)||1;
+      pushQuad(pos,norm,uv,idx, p0,p1,p2,p3, [nx/nl,ny/nl,nz/nl]);
+    }
+    const tc = pos.length/3; pos.push(0,hy,0); norm.push(0,1,0); uv.push(0.5,0.5);
+    for (let i = 0; i <= segs; i++) { const a=(i/segs)*Math.PI*2, r=rad(rTop,a); pos.push(Math.cos(a)*r,hy,Math.sin(a)*r); norm.push(0,1,0); uv.push(0.5+Math.cos(a)*0.5,0.5+Math.sin(a)*0.5); }
+    for (let i = 0; i < segs; i++) idx.push(tc, tc+1+i+1, tc+1+i);
+    const bc = pos.length/3; pos.push(0,-hy,0); norm.push(0,-1,0); uv.push(0.5,0.5);
+    for (let i = 0; i <= segs; i++) { const a=(i/segs)*Math.PI*2, r=rad(rBot,a); pos.push(Math.cos(a)*r,-hy,Math.sin(a)*r); norm.push(0,-1,0); uv.push(0.5+Math.cos(a)*0.5,0.5+Math.sin(a)*0.5); }
+    for (let i = 0; i < segs; i++) idx.push(bc, bc+1+i, bc+1+i+1);
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+    ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+    ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y);
+    ctx.closePath();
+  }
+
+  // =========================================================================
+  // 4. High-Res Procedural Textures (1024x640 / 1024x1024 + 16x Anisotropy)
+  // =========================================================================
+  function createFrontDeckTexture(darkText = false) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
+    const ctx = c.getContext('2d'); ctx.clearRect(0, 0, 1024, 640);
+    const fg = darkText ? 'rgba(30,41,59,0.88)' : 'rgba(226,232,240,0.88)';
+    const sub = darkText ? 'rgba(71,85,105,0.74)' : 'rgba(148,163,184,0.78)';
+    const dotCol = darkText ? 'rgba(15,23,42,0.92)' : 'rgba(9,13,22,0.92)';
+
+    ctx.fillStyle = dotCol;
+    for (let row = 0; row < 6; row++) {
+      for (let col = 0; col < 14; col++) {
+        const cx = 86 + col * 45 + (row % 2 ? 22 : 0);
+        const cy = 66 + row * 44;
+        if (cx < 720) { ctx.beginPath(); ctx.arc(cx, cy, 11.5, 0, Math.PI*2); ctx.fill(); }
+      }
+    }
+
+    ctx.fillStyle = fg; ctx.font = 'bold 30px monospace'; ctx.fillText('MIC', 834, 126);
+    ctx.fillStyle = fg; ctx.font = 'bold 28px monospace'; ctx.fillText('VIBEPOD', 782, 240);
+    ctx.fillStyle = '#f97316'; ctx.fillText('MX V1.0', 786, 282);
+
+    ctx.strokeStyle = darkText ? 'rgba(30,41,59,0.22)' : 'rgba(226,232,240,0.22)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(64, 384); ctx.lineTo(960, 384); ctx.stroke();
+
+    ctx.fillStyle = sub; ctx.font = 'bold 26px monospace'; ctx.textAlign = 'center';
+    const marks = ['12s', '24s', '36s', '48s', '60s'];
+    for (let i = 0; i < 5; i++) ctx.fillText(marks[i], 146 + i * 145, 558);
+    ctx.fillStyle = fg; ctx.fillText('BT/SPK', 892, 558);
+
+    ctx.textAlign = 'left'; ctx.fillStyle = sub; ctx.font = 'bold 22px monospace';
+    ctx.fillText('STD MX CROSS-STEM (+) · ESP32-S3 + QCC3040', 72, 614);
+    return uploadCanvasTexture(c);
+  }
+
+  function createPCBTexture(isBack = false) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0c231c'; ctx.fillRect(0, 0, 1024, 1024);
+    ctx.fillStyle = 'rgba(20, 74, 55, 0.48)'; ctx.fillRect(28, 155, 836, 838);
+
+    // Top-Left Antenna Keep-Out (ESP32-S3)
+    ctx.fillStyle = '#183429'; ctx.fillRect(28, 18, 520, 128);
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.setLineDash([14, 10]);
+    ctx.strokeRect(34, 24, 508, 116); ctx.setLineDash([]);
+    ctx.fillStyle = '#fde68a'; ctx.font = 'bold 23px monospace';
+    ctx.fillText('ANT1 KEEP-OUT (ESP32-S3)', 78, 90);
+
+    // Right-Side Orthogonal 90° Antenna Keep-Out (QCC3040)
+    ctx.fillStyle = '#183429'; ctx.fillRect(868, 320, 128, 340);
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.setLineDash([14, 10]);
+    ctx.strokeRect(874, 326, 116, 328); ctx.setLineDash([]);
+    ctx.save(); ctx.translate(944, 490); ctx.rotate(-Math.PI/2);
+    ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('ANT2 (QCC3040 90°)', 0, 0); ctx.restore();
+
+    ctx.strokeStyle = 'rgba(34, 145, 102, 0.88)'; ctx.lineWidth = 6;
+    const traces = [
+      [[340, 360], [520, 360], [630, 450], [720, 450]],
+      [[340, 385], [510, 385], [620, 475], [720, 475]],
+      [[480, 455], [480, 965]], [[505, 455], [505, 965]],
+      [[190, 520], [190, 820], [320, 820]]
+    ];
+    for (const pts of traces) {
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    }
+
+    for (const [mx, my] of [[78, 78], [946, 78], [78, 946], [946, 946]]) {
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(mx, my, 30, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#070b0d'; ctx.beginPath(); ctx.arc(mx, my, 18, 0, Math.PI*2); ctx.fill();
+    }
+
+    ctx.fillStyle = '#f1f5f9'; ctx.strokeStyle = 'rgba(241,245,249,0.75)'; ctx.lineWidth = 3;
+    if (!isBack) {
+      ctx.strokeRect(110, 170, 520, 150);
+      ctx.font = 'bold 25px monospace'; ctx.fillText('1511 MICRO CAVITY SPK', 150, 255);
+      ctx.strokeRect(675, 175, 185, 105);
+      ctx.font = 'bold 21px monospace'; ctx.fillText('U6 INMP441', 692, 236);
+      ctx.strokeRect(110, 345, 760, 65);
+      ctx.font = 'bold 23px monospace'; ctx.fillText('D1~D5: SK6812 STATUS BAR (GPIO48)', 180, 386);
+
+      // Standard MX Hot-Swap footprints (19.05mm pitch!)
+      ctx.strokeRect(110, 445, 375, 220); ctx.fillText('K2: MX 1U HOTSWAP', 150, 565);
+      ctx.strokeRect(530, 445, 375, 220); ctx.fillText('K3: MX 1U HOTSWAP', 570, 565);
+      ctx.strokeRect(110, 705, 795, 220);
+      ctx.font = 'bold 27px monospace'; ctx.fillText('K1: MX 2U HOTSWAP + STAB (CPG151101S11)', 165, 825);
+      ctx.font = 'bold 22px monospace'; ctx.fillStyle = '#facc15';
+      ctx.fillText('VIBEPOD-MX 42×64×1.6mm · 4L ENIG', 250, 982);
+    } else {
+      ctx.strokeRect(110, 160, 400, 315);
+      ctx.font = 'bold 27px monospace'; ctx.fillText('U1: ESP32-S3-N16R8', 135, 308);
+      ctx.font = '22px monospace'; ctx.fillText('USB-HID · WiFi · BLE', 148, 348);
+      ctx.strokeRect(570, 170, 250, 130); ctx.fillText('ENC1: MINI EC11', 595, 245);
+      ctx.strokeRect(555, 330, 295, 310);
+      ctx.font = 'bold 26px monospace'; ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('U2: QCC3040', 605, 475);
+      ctx.font = '21px monospace'; ctx.fillText('BT 5.2 A2DP TX', 600, 515);
+      ctx.fillStyle = '#f1f5f9'; ctx.strokeRect(110, 505, 400, 145);
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText('U3: ETA6003  U4: SY8089A', 130, 566);
+      ctx.fillText('U5: NS4168   U7: MAX17048', 130, 612);
+      ctx.font = 'bold 23px monospace'; ctx.fillStyle = '#facc15';
+      ctx.fillText('MX HOTSWAP SOCKETS · J1: USB-C', 240, 962);
+    }
+    return uploadCanvasTexture(c);
+  }
+
+  function createESP32S3Texture() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0,0,512,512);
+    g.addColorStop(0,'#d0d7e2'); g.addColorStop(0.5,'#f1f5f9'); g.addColorStop(1,'#b6c1cf');
+    ctx.fillStyle = g; ctx.fillRect(0,0,512,512);
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 10; ctx.strokeRect(18,18,476,476);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 42px monospace'; ctx.fillText('ESPRESSIF', 124, 118);
+    ctx.font = 'bold 38px monospace'; ctx.fillText('ESP32-S3-WROOM', 68, 195);
+    ctx.font = 'bold 30px monospace'; ctx.fillStyle = '#334155';
+    ctx.fillText('N16R8 · 16M / 8M', 82, 256); ctx.fillText('USB-HID · WiFi · BLE', 64, 306);
+    ctx.fillStyle = '#0f172a';
+    for (let y=0; y<8; y++) for (let x=0; x<8; x++) if (((x*7+y*13)%3!==0)||(x<3&&y<3)||(x>4&&y<3)) ctx.fillRect(334+x*13, 348+y*13, 11, 11);
+    ctx.font = 'bold 24px monospace'; ctx.fillText('MAIN MCU', 72, 405); ctx.fillText('20x OPUS RING', 72, 446);
+    return uploadCanvasTexture(c);
+  }
+
+  function createQCCShieldTexture() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0,0,512,512);
+    g.addColorStop(0,'#c2d3e8'); g.addColorStop(0.5,'#e2eefc'); g.addColorStop(1,'#9fb7d4');
+    ctx.fillStyle = g; ctx.fillRect(0,0,512,512);
+    ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 12; ctx.strokeRect(18,18,476,476);
+    ctx.fillStyle = '#0c4a6e'; ctx.font = 'bold 48px monospace'; ctx.fillText('QCC3040', 136, 145);
+    ctx.font = 'bold 32px monospace'; ctx.fillText('FSC-BT1036B', 124, 215);
+    ctx.fillStyle = '#0369a1'; ctx.font = 'bold 30px monospace';
+    ctx.fillText('BT 5.2 A2DP TX', 108, 290); ctx.fillText('I2S1 + UART AT', 110, 355);
+    return uploadCanvasTexture(c);
+  }
+
+  function createBatteryTexture() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0,0,512,512);
+    g.addColorStop(0,'#c8d1dc'); g.addColorStop(0.5,'#e5ebf2'); g.addColorStop(1,'#aeb9c7');
+    ctx.fillStyle = g; ctx.fillRect(0,0,512,512);
+    ctx.fillStyle = '#d97706'; ctx.fillRect(0,0,512,68);
+    ctx.fillStyle = '#1e293b'; ctx.font = 'bold 42px sans-serif'; ctx.fillText('High-Density LiPo', 52, 155);
+    ctx.font = 'bold 58px monospace'; ctx.fillStyle = '#0f172a'; ctx.fillText('3.7V 600mAh', 52, 240);
+    ctx.font = 'bold 30px monospace'; ctx.fillStyle = '#334155';
+    ctx.fillText('2.22 Wh · 452530-NTC', 52, 304);
+    ctx.fillText('7~10h SCREENLESS RUN', 52, 358);
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 4; ctx.strokeRect(52, 396, 408, 72);
+    ctx.font = 'bold 28px monospace'; ctx.fillText('UN38.3  CE  PSE  SAFE', 80, 442);
+    return uploadCanvasTexture(c);
+  }
+
+  function createKeycapTexture(title, sub, bgHex, fgHex, accentBar = false) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex; ctx.fillRect(0,0,512,256);
+    const rg = ctx.createRadialGradient(256,128,30,256,128,280);
+    rg.addColorStop(0,'rgba(255,255,255,0.10)'); rg.addColorStop(1,'rgba(0,0,0,0.20)');
+    ctx.fillStyle = rg; ctx.fillRect(0,0,512,256);
+    ctx.fillStyle = fgHex; ctx.textAlign = 'center';
+    ctx.font = 'bold 68px sans-serif'; ctx.fillText(title, 256, 120);
+    ctx.font = 'bold 36px monospace'; ctx.globalAlpha = 0.88; ctx.fillText(sub, 256, 182); ctx.globalAlpha = 1;
+    if (accentBar) { ctx.fillStyle = fgHex; roundRect(ctx, 182, 212, 148, 14, 7); ctx.fill(); }
+    return uploadCanvasTexture(c);
+  }
+
+  function createRearNameplateTexture() {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
+    const ctx = c.getContext('2d'); ctx.clearRect(0,0,1024,640);
+    ctx.fillStyle = 'rgba(241,245,249,0.90)'; ctx.textAlign = 'center';
+    ctx.font = 'bold 66px monospace'; ctx.fillText('VIBEPOD MINI · MX V1', 512, 124);
+    ctx.font = 'bold 30px monospace'; ctx.fillStyle = 'rgba(226,232,240,0.82)';
+    ctx.fillText('70 × 46 × 17.5 mm · STD MX CROSS-STEM (+)', 512, 188);
+    ctx.strokeStyle = 'rgba(226,232,240,0.45)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(100, 232); ctx.lineTo(924, 232); ctx.stroke();
+    ctx.font = 'bold 28px monospace';
+    ctx.fillText('MCU: ESP32-S3-N16R8 (USB HID + Wi-Fi + BLE)', 512, 300);
+    ctx.fillText('BT AUDIO: QCC3040 BT5.2 A2DP  |  MAX 60s × 20', 512, 356);
+    ctx.fillText('SOCKETS: 3x CPG151101S11 MX  |  600mAh Li-Po', 512, 412);
+    ctx.strokeRect(220, 466, 584, 92);
+    ctx.font = 'bold 34px monospace'; ctx.fillText('CE   FC   RoHS   DUAL 2.4GHz', 512, 524);
+    return uploadCanvasTexture(c);
+  }
+
+  const frontDeckLightTex = createFrontDeckTexture(false);
+  const frontDeckDarkTex  = createFrontDeckTexture(true);
+  const pcbFrontTex  = createPCBTexture(false);
+  const pcbBackTex   = createPCBTexture(true);
+  const esp32S3Tex   = createESP32S3Texture();
+  const qccTex       = createQCCShieldTexture();
+  const batteryTex   = createBatteryTexture();
+  const k1Tex        = createKeycapTexture('VIBE · PTT', '2U MX (+)', '#ea580c', '#ffffff', true);
+  const k2Tex        = createKeycapTexture('SEND', '1U MX', '#1e293b', '#f8fafc', false);
+  const k3Tex        = createKeycapTexture('PLAY', 'SPK/BT', '#1e293b', '#f8fafc', false);
+  const rearPlateTex = createRearNameplateTexture();
+
+  // =========================================================================
+  // 5. Device Geometry (70.0 x 46.0 x 17.5 mm with True 19.05mm MX Grid!)
+  // =========================================================================
+  const S = 0.1; // 1 unit = 10mm
+  const MESH = {
+    frontFrame: buildHollowFrame(46.0*S, 70.0*S, 8.8*S, 5.8*S, 1.8*S, 8),
+    frontPlate: buildRoundedSlab(45.4*S, 69.4*S, 1.3*S, 5.5*S, 8, 0.45*S),
+    rearFrame:  buildHollowFrame(46.0*S, 70.0*S, 7.6*S, 5.8*S, 1.8*S, 8),
+    rearPlate:  buildRoundedSlab(45.4*S, 69.4*S, 1.4*S, 5.5*S, 8, 0.45*S),
+    midGasket:  buildHollowFrame(45.8*S, 69.8*S, 1.4*S, 5.7*S, 1.5*S, 8),
+
+    // Top-Left Reinforced Lanyard Hole (True 3D Through-Hole + Cord)
+    lanyardOuterLug: buildHollowRingZ(4.6*S, 2.2*S, 6.2*S, 36),
+    lanyardGrommet:  buildHollowRingZ(2.7*S, 1.9*S, 6.7*S, 36),
+    lanyardBridge:   buildBox(5.0*S, 5.0*S, 5.8*S),
+    lanyardCord:     buildLanyardCord(1.08, 1.72, 0.095, 56, 14),
+    lanyardClasp:    buildCylinderY(2.0*S, 2.0*S, 3.6*S, 24, 0, 0),
+
+    // Front Upper Acoustic & 5-LED Bar
+    frontDeckPlane: buildPlane(39.0*S, 22.0*S, false),
+    ledPipe:        buildRoundedSlab(4.6*S, 1.9*S, 1.6*S, 0.6*S, 4, 0.15*S),
+    modeLed:        buildCylinderY(1.0*S, 1.0*S, 1.6*S, 18, 0, 0),
+    rearPlateTxt:   buildPlane(31.5*S, 19.6*S, true),
+
+    // Authentic Standard Cherry MX Switches (Cross-Stem `+` + Housing + 2U Stabilizer + Hot-Swap Socket!)
+    mxHousing:  buildMXSwitchHousing(S),
+    mxCrossStem: buildMXCrossStem(S),
+    mxStab2U:   buildMXStabilizer2U(S),
+    hotswapSock: buildBox(10.0*S, 5.0*S, 1.8*S),
+    // True Standard MX Keycaps (1U = 18x18mm, 2U = 37x18mm, DSA/XDA height = 7.4mm!)
+    keyMX2U:    buildMXKeycap(37.0*S, 18.0*S, 7.4*S, 0.86, 0.76),
+    keyMX1U:    buildMXKeycap(18.0*S, 18.0*S, 7.4*S, 0.76, 0.76),
+    ledGlow:    buildBox(3.8*S, 2.2*S, 0.8*S),
+
+    // Compact Top-Right Ø11.5mm Knurled Aluminum EC11 Rotary Knob
+    ec11Base:   buildBox(10.6*S, 10.6*S, 4.4*S),
+    ec11Shaft:  buildCylinderY(2.5*S, 2.5*S, 4.6*S, 24, 0, 0),
+    knobBody:   buildCylinderY(5.6*S, 5.8*S, 6.8*S, 64, 0.22*S, 32),
+    knobAccent: buildCylinderY(5.3*S, 5.3*S, 1.0*S, 40, 0, 0),
+    knobCap:    buildCylinderY(4.7*S, 5.3*S, 1.0*S, 40, 0, 0),
+
+    // 4-Layer 1.6mm Standard MX Hot-Swap PCB (42 x 64 mm)
+    pcbBoard:     buildRoundedSlab(42.0*S, 64.0*S, 1.6*S, 3.8*S, 6, 0),
+    pcbFrontFace: buildPlane(41.0*S, 63.0*S, false),
+    pcbBackFace:  buildPlane(41.0*S, 63.0*S, true),
+
+    // Chip 1: ESP32-S3-WROOM-1-N16R8
+    esp32Board: buildBox(17.8*S, 25.0*S, 0.9*S),
+    esp32Can:   buildBox(15.6*S, 16.8*S, 2.1*S),
+    esp32Label: buildPlane(15.0*S, 16.2*S, true),
+    esp32Ant:   buildBox(14.0*S, 5.4*S, 0.35*S),
+
+    // Chip 2: QCC3040 / FSC-BT1036B (90° Orthogonal)
+    qccBoard:   buildBox(12.6*S, 19.8*S, 0.9*S),
+    qccCan:     buildBox(10.6*S, 13.5*S, 1.9*S),
+    qccLabel:   buildPlane(10.1*S, 13.0*S, true),
+    qccAnt:     buildBox(3.8*S, 12.5*S, 0.35*S),
+
+    icMed:      buildBox(4.2*S, 4.2*S, 0.9*S),
+    icSmall:    buildBox(2.9*S, 2.9*S, 0.8*S),
+    inductor:   buildBox(3.4*S, 3.4*S, 1.6*S),
+    micBody:    buildBox(3.8*S, 2.9*S, 1.1*S),
+    micRing:    buildCylinderY(1.15*S, 1.15*S, 0.75*S, 24, 0, 0),
+    usbC:       buildBox(8.8*S, 7.0*S, 3.0*S),
+    usbHole:    buildBox(7.5*S, 2.6*S, 1.9*S),
+    powerSw:    buildBox(5.8*S, 2.4*S, 2.2*S),
+    jstConn:    buildBox(5.4*S, 4.2*S, 3.0*S),
+
+    // Micro 1511 Cavity Speaker & Compact 600mAh LiPo Battery
+    spkCavity:  buildRoundedSlab(18.5*S, 13.0*S, 3.4*S, 1.8*S, 5, 0.3*S),
+    spkMesh:    buildRoundedSlab(14.0*S, 9.0*S, 0.5*S, 1.2*S, 4, 0),
+    battery:    buildRoundedSlab(27.0*S, 31.0*S, 4.4*S, 1.8*S, 5, 0.4*S),
+    batLabel:   buildPlane(24.0*S, 27.5*S, true),
+
+    screw:      buildCylinderY(1.25*S, 1.25*S, 1.0*S, 18, 0, 0),
+    floorPlane: buildPlane(24.0, 24.0, false)
+  };
+
+  function createFloorTexture(isLight) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d'); ctx.clearRect(0, 0, 512, 512);
+    const rg = ctx.createRadialGradient(256,256,12,256,256,240);
+    if (isLight) { rg.addColorStop(0,'rgba(15,23,42,0.22)'); rg.addColorStop(0.55,'rgba(15,23,42,0.06)'); rg.addColorStop(1,'rgba(15,23,42,0)'); }
+    else         { rg.addColorStop(0,'rgba(0,0,0,0.58)');   rg.addColorStop(0.55,'rgba(0,0,0,0.18)');   rg.addColorStop(1,'rgba(0,0,0,0)'); }
+    ctx.fillStyle = rg; ctx.fillRect(0,0,512,512);
+    ctx.strokeStyle = isLight ? 'rgba(100,116,139,0.16)' : 'rgba(148,163,184,0.12)'; ctx.lineWidth = 2;
+    for (const r of [85, 148, 212]) { ctx.beginPath(); ctx.arc(256,256,r,0,Math.PI*2); ctx.stroke(); }
+    return uploadCanvasTexture(c);
+  }
+
+  const lightMQ = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)');
+  let isLightTheme = !!(lightMQ && lightMQ.matches);
+  let floorTex = createFloorTexture(isLightTheme);
+
+  // =========================================================================
+  // 6. Shell Materials & State
+  // =========================================================================
+  const SHELL_PRESETS = {
+    crystal: {
+      transparent: true,
+      frontPlateColor: [0.92, 0.96, 1.0, 0.14],
+      frameColor:      [0.86, 0.92, 0.98, 0.34],
+      rearPlateColor:  [0.90, 0.95, 1.0, 0.16],
+      gasketColor:     [0.96, 0.45, 0.14, 1.0],
+      lugColor:        [0.86, 0.92, 0.98, 0.48],
+      grommetColor:    [0.84, 0.87, 0.92, 1.0],
+      metallic: 0.08, roughness: 0.08, fresnel: 0.95,
+      knobColor: [0.88, 0.90, 0.93, 1.0], knobAccent: [0.95, 0.42, 0.12, 1.0],
+      darkFrontLegend: false
+    },
+    smoked: {
+      transparent: true,
+      frontPlateColor: [0.16, 0.20, 0.26, 0.32],
+      frameColor:      [0.14, 0.18, 0.24, 0.56],
+      rearPlateColor:  [0.15, 0.19, 0.25, 0.36],
+      gasketColor:     [0.22, 0.74, 0.97, 1.0],
+      lugColor:        [0.14, 0.18, 0.24, 0.65],
+      grommetColor:    [0.24, 0.76, 0.98, 1.0],
+      metallic: 0.12, roughness: 0.12, fresnel: 0.85,
+      knobColor: [0.22, 0.25, 0.30, 1.0], knobAccent: [0.22, 0.74, 0.97, 1.0],
+      darkFrontLegend: false
+    },
+    aluminum: {
+      transparent: false,
+      frontPlateColor: [0.22, 0.24, 0.28, 1.0],
+      frameColor:      [0.18, 0.20, 0.24, 1.0],
+      rearPlateColor:  [0.20, 0.22, 0.26, 1.0],
+      gasketColor:     [0.95, 0.44, 0.12, 1.0],
+      lugColor:        [0.20, 0.22, 0.26, 1.0],
+      grommetColor:    [0.95, 0.44, 0.12, 1.0],
+      metallic: 0.82, roughness: 0.28, fresnel: 0.0,
+      knobColor: [0.76, 0.79, 0.84, 1.0], knobAccent: [0.95, 0.42, 0.12, 1.0],
+      darkFrontLegend: false
+    },
+    retro: {
+      transparent: false,
+      frontPlateColor: [0.92, 0.92, 0.90, 1.0],
+      frameColor:      [0.86, 0.86, 0.84, 1.0],
+      rearPlateColor:  [0.90, 0.90, 0.88, 1.0],
+      gasketColor:     [0.94, 0.38, 0.10, 1.0],
+      lugColor:        [0.88, 0.88, 0.86, 1.0],
+      grommetColor:    [0.94, 0.38, 0.10, 1.0],
+      metallic: 0.06, roughness: 0.36, fresnel: 0.0,
+      knobColor: [0.94, 0.38, 0.10, 1.0], knobAccent: [0.16, 0.18, 0.22, 1.0],
+      darkFrontLegend: true
+    }
+  };
+
+  const LANGS = [
+    { label: '中→英', speak: '翻译切换：中文 → English', rgb: [0.96, 0.98, 1.0] },
+    { label: '中→日', speak: '翻译切换：中文 → 日本語',   rgb: [0.22, 0.82, 0.98] },
+    { label: '英→中', speak: '翻译切换：English → 中文',  rgb: [0.72, 0.48, 1.0] },
+    { label: '中→德', speak: '翻译切换：中文 → Deutsch',  rgb: [0.24, 0.92, 0.56] },
+    { label: '中→法', speak: '翻译切换：中文 → Français', rgb: [1.0, 0.76, 0.24] }
+  ];
+
+  const state = {
+    recording: false, recStartMs: 0, recElapsed: 0,
+    langIdx: 0, langFlashUntil: 0, btHeadphones: true,
+    recSlot: 18, volumeLevel: 4,
+    knobAngle: 0, targetKnobAngle: 0,
+    knobPress: 0, knobPressTarget: 0,
+    keyPress: [0,0,0], keyTarget: [0,0,0]
+  };
+
+  let currentShellKey = 'crystal';
+  let explodeAmount = 0.0, targetExplode = 0.0;
+  let showCallouts = true, autoRotate = false, showStrap = true, showKeycaps = true;
+
+  // =========================================================================
+  // 7. Camera & Orbit Controls
+  // =========================================================================
+  const cam = { yaw:-0.52, pitch:0.24, dist:14.4, panX:0, panY:0.2, tYaw:-0.52, tPitch:0.24, tDist:14.4, tPanX:0, tPanY:0.2 };
+  const VIEW_PRESETS = {
+    iso:     { yaw:-0.52, pitch:0.24, dist:14.4, panX:0, panY:0.2 },
+    front:   { yaw:0.0,   pitch:0.02, dist:13.0, panX:0, panY:0.15 },
+    mx:      { yaw:-0.58, pitch:0.32, dist:11.2, panX:0.0, panY:-1.2, explode:0.55 },
+    back:    { yaw:Math.PI, pitch:0.05, dist:13.0, panX:0, panY:0.15 },
+    lanyard: { yaw:-0.62, pitch:0.55, dist:10.4, panX:-0.3, panY:2.4 }
+  };
+
+  let dragging = false, dragMode = 'orbit', lastX = 0, lastY = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    dragging = true; autoRotate = false; updateAutoRotateBtn();
+    dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+    lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    if (dragMode === 'orbit') { cam.tYaw -= dx * 0.008; cam.tPitch = Math.max(-1.35, Math.min(1.35, cam.tPitch + dy * 0.008)); }
+    else { const k = cam.dist * 0.0014; cam.tPanX -= dx * k; cam.tPanY += dy * k; }
+  });
+  canvas.addEventListener('pointerup', () => { dragging = false; });
+  canvas.addEventListener('pointercancel', () => { dragging = false; });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    cam.tDist = Math.max(6.8, Math.min(28.0, cam.tDist * (1 + e.deltaY * 0.001)));
+  }, { passive: false });
+
+  // =========================================================================
+  // 8. 3D Structural Callouts (Standard MX Cross-Stem `+` + Lanyard + Dual-Chip)
+  // =========================================================================
+  const CALLOUT_DEFS = [
+    { id: 'lanyard', title: '一体化加强挂绳孔',       sub: 'Ø4.2mm 贯通孔 + 护圈 (承重5kg)',      getPos: (e) => [-2.18, 3.48, 0.0] },
+    { id: 'knob',    title: 'Ø11.5mm 迷你铝旋钮',     sub: 'EC11 · 音量 / 翻阅20条语音',          getPos: (e) => [1.30, 3.98, 0.0] },
+    { id: 'esp32',   title: '主控 ESP32-S3-N16R8',    sub: '原生USB HID + Wi-Fi + BLE + 16M',     getPos: (e) => [-0.72, 1.70, -0.30] },
+    { id: 'qcc',     title: '蓝牙音频 QCC3040 TX',    sub: 'BT 5.2 A2DP · 90°正交独立天线',       getPos: (e) => [1.05, 0.10, -0.30] },
+    { id: 'ledbar',  title: '5灯微导光条 (无屏反馈)', sub: '60s倒计时进度 / 语种色码 / 音量',      getPos: (e) => [-0.55, 1.25, 0.78 + e * 2.0] },
+    { id: 'mxstem',  title: '标准 MX 十字(+)轴芯',    sub: 'CPG151101S11 热插拔 · 1U×2 + 2U卫星轴', getPos: (e) => [0.95, -0.35, 0.92 + e * 0.45] },
+    { id: 'mxcap',   title: '标准十字键帽 (19.05mm)', sub: '全网现货易采购 · K1(≤60s)/K2/K3',      getPos: (e) => [1.82, -2.25, 1.38 + e * 2.55] },
+    { id: 'bat',     title: '600mAh 高密度锂电',      sub: '452530薄电 · 无屏续航 7~10h',         getPos: (e) => [-1.05, -1.65, -0.52 - e * 1.2] },
+    { id: 'usbc',    title: '原生 USB-C (免驱HID)',   sub: '直插电脑打字 + 5V供电烧录',           getPos: (e) => [0.0, -3.45, 0.0] }
+  ];
+
+  const calloutSvg = document.getElementById('callout-svg');
+  const calloutLabels = document.getElementById('callout-labels');
+  const calloutDom = new Map();
+  for (const c of CALLOUT_DEFS) {
+    const el = document.createElement('div');
+    el.className = 'callout-box';
+    el.style.backdropFilter = 'blur(10px)';
+    el.style.background = 'color-mix(in srgb, var(--card) 86%, transparent)';
+    el.innerHTML = `<div class="text-xs font-semibold text-[var(--foreground)] whitespace-nowrap leading-tight">${c.title}</div>
+                    <div class="text-xs text-[var(--muted-foreground)] whitespace-nowrap leading-tight opacity-85" style="font-size:11px">${c.sub}</div>`;
+    calloutLabels.appendChild(el);
+    calloutDom.set(c.id, el);
+  }
+
+  function updateCallouts(viewProj, W, H) {
+    calloutSvg.innerHTML = '';
+    if (!showCallouts || W < 640) { calloutLabels.style.display = 'none'; return; }
+    calloutLabels.style.display = 'block';
+    const leftItems = [], rightItems = [];
+    for (const c of CALLOUT_DEFS) {
+      const proj = M4.transformPoint(viewProj, c.getPos(explodeAmount));
+      if (proj[3] <= 0) continue;
+      const sx = (proj[0]*0.5+0.5)*W, sy = (-proj[1]*0.5+0.5)*H;
+      (sx < W*0.5 ? leftItems : rightItems).push({ def: c, sx, sy });
+    }
+    const placeColumn = (items, isLeft) => {
+      items.sort((a,b) => a.sy - b.sy);
+      let lastY = 80;
+      const maxY = H - 102;
+      const colX = isLeft ? Math.max(256, W*0.21) : Math.min(W-16, W*0.81);
+      for (const it of items) {
+        const ly = Math.max(lastY, Math.min(maxY, it.sy));
+        lastY = ly + 50;
+        const el = calloutDom.get(it.def.id);
+        el.style.display = 'block';
+        el.style.top = `${ly - 18}px`;
+        const boxLeft = isLeft ? Math.max(14, colX - 218) : Math.min(W - 228, colX);
+        el.style.left = `${boxLeft}px`;
+        const anchorX = isLeft ? boxLeft + el.offsetWidth : boxLeft;
+        const midX = isLeft ? anchorX + 16 : anchorX - 16;
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        path.setAttribute('points', `${it.sx},${it.sy} ${midX},${ly} ${anchorX},${ly}`);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', isLightTheme ? 'rgba(51,65,85,0.52)' : 'rgba(148,163,184,0.60)');
+        path.setAttribute('stroke-width', '1.35');
+        calloutSvg.appendChild(path);
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('cx', it.sx); dot.setAttribute('cy', it.sy); dot.setAttribute('r', '3.4');
+        dot.setAttribute('fill', it.def.id === 'qcc' ? '#38bdf8' : (it.def.id === 'lanyard' ? '#22c55e' : '#f97316'));
+        dot.setAttribute('stroke', '#ffffff'); dot.setAttribute('stroke-width', '1.15');
+        calloutSvg.appendChild(dot);
+      }
+    };
+    for (const el of calloutDom.values()) el.style.display = 'none';
+    placeColumn(leftItems, true);
+    placeColumn(rightItems, false);
+  }
+
+  // =========================================================================
+  // 9. Render Loop (Opaque + Sorted High-Clarity Transparent Pass)
+  // =========================================================================
+  function drawItem(item, viewProj, eye) {
+    const m = item.mesh;
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.posBuf); gl.enableVertexAttribArray(LOC.pos); gl.vertexAttribPointer(LOC.pos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.normBuf); gl.enableVertexAttribArray(LOC.norm); gl.vertexAttribPointer(LOC.norm, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.uvBuf); gl.enableVertexAttribArray(LOC.uv); gl.vertexAttribPointer(LOC.uv, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.idxBuf);
+
+    gl.uniformMatrix4fv(LOC.uModel, false, item.model);
+    gl.uniformMatrix4fv(LOC.uViewProj, false, viewProj);
+    gl.uniformMatrix3fv(LOC.uNormalMat, false, M4.normalMat3(item.model));
+    gl.uniform3fv(LOC.uCameraPos, eye);
+    gl.uniform4fv(LOC.uColor, item.color);
+    gl.uniform1f(LOC.uMetallic, item.metallic ?? 0.1);
+    gl.uniform1f(LOC.uRoughness, item.roughness ?? 0.4);
+    gl.uniform1f(LOC.uEmissive, item.emissive ?? 0.0);
+    gl.uniform1f(LOC.uGlassFresnel, item.fresnel ?? 0.0);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, item.tex || whiteTex);
+    gl.uniform1i(LOC.uTexture, 0);
+    gl.uniform1f(LOC.uUseTex, item.tex ? 1.0 : 0.0);
+    gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
+  }
+
+  function compose(tx, ty, tz, rx=0, ry=0, rz=0) {
+    let m = M4.translate(tx, ty, tz);
+    if (rx) m = M4.multiply(m, M4.rotateX(rx));
+    if (ry) m = M4.multiply(m, M4.rotateY(ry));
+    if (rz) m = M4.multiply(m, M4.rotateZ(rz));
+    return m;
+  }
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const w = Math.floor(window.innerWidth * dpr), h = Math.floor(window.innerHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  const simTimerEl = document.getElementById('sim-timer');
+
+  function render(nowMs) {
+    requestAnimationFrame(render);
+    const t = nowMs * 0.001;
+
+    if (state.recording) {
+      state.recElapsed = Math.min(60, ((nowMs - state.recStartMs) / 1000) * 4.0);
+      const sec = Math.floor(state.recElapsed);
+      simTimerEl.textContent = `${String(sec).padStart(2,'0')}s / 60s`;
+      simTimerEl.style.color = sec >= 50 ? '#ef4444' : '#f97316';
+      if (state.recElapsed >= 60) triggerK1(false, true);
+    }
+
+    if (autoRotate && !dragging) cam.tYaw += 0.0065;
+    cam.yaw += (cam.tYaw - cam.yaw) * 0.14;
+    cam.pitch += (cam.tPitch - cam.pitch) * 0.14;
+    cam.dist += (cam.tDist - cam.dist) * 0.14;
+    cam.panX += (cam.tPanX - cam.panX) * 0.14;
+    cam.panY += (cam.tPanY - cam.panY) * 0.14;
+    explodeAmount += (targetExplode - explodeAmount) * 0.12;
+
+    state.knobAngle += (state.targetKnobAngle - state.knobAngle) * 0.18;
+    state.knobPress += (state.knobPressTarget - state.knobPress) * 0.25;
+    for (let i = 0; i < 3; i++) state.keyPress[i] += (state.keyTarget[i] - state.keyPress[i]) * 0.28;
+
+    resizeCanvas();
+    const aspect = canvas.width / Math.max(1, canvas.height);
+
+    if (isLightTheme) {
+      gl.clearColor(0.92, 0.94, 0.96, 1.0);
+      gl.uniform3fv(LOC.uSkyColor, [0.95, 0.97, 1.0]);
+      gl.uniform3fv(LOC.uGroundColor, [0.68, 0.72, 0.78]);
+    } else {
+      gl.clearColor(0.065, 0.082, 0.115, 1.0);
+      gl.uniform3fv(LOC.uSkyColor, [0.34, 0.40, 0.50]);
+      gl.uniform3fv(LOC.uGroundColor, [0.10, 0.13, 0.18]);
+    }
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const eye = [
+      cam.panX + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist,
+      cam.panY + Math.sin(cam.pitch) * cam.dist,
+      Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist
+    ];
+    const viewProj = M4.multiply(M4.perspective(38*Math.PI/180, aspect, 0.2, 120.0), M4.lookAt(eye, [cam.panX, cam.panY, 0], [0,1,0]));
+
+    const preset = SHELL_PRESETS[currentShellKey];
+    const shellIsTrans = preset.transparent;
+    const e = explodeAmount;
+
+    // Exploded View layers: Keycaps lift high above MX Cross-Stems so `+` stems are unmistakably clear!
+    const zPCB        =  0.00;
+    const zSwitches   =  0.34 + e * 0.45;
+    const zFrontShell =  0.54 + e * 1.45;
+    const zKeycaps    =  1.32 + e * 2.65;
+    const zPowerAcous = -0.38 - e * 1.25;
+    const zRearShell  = -0.46 - e * 2.35;
+
+    const opaque = [], trans = [];
+    const add = (it, isT = false) => (isT ? trans : opaque).push(it);
+
+    // 0. Studio Floor Contact Shadow
+    add({ mesh: MESH.floorPlane, model: compose(0, -4.4, 0, -Math.PI/2, 0, 0), color: [1,1,1,0.95], tex: floorTex, emissive: 0.95, metallic: 0, roughness: 1 }, true);
+
+    // -----------------------------------------------------------------------
+    // Layer A: 4-Layer 1.6mm Standard MX Hot-Swap Dual-Chip PCB (42 x 64 mm)
+    // -----------------------------------------------------------------------
+    add({ mesh: MESH.pcbBoard,     model: compose(0, 0, zPCB),         color: [0.06, 0.18, 0.13, 1], metallic: 0.15, roughness: 0.42 });
+    add({ mesh: MESH.pcbFrontFace, model: compose(0, 0, zPCB + 0.084), color: [1,1,1,1], tex: pcbFrontTex, metallic: 0.12, roughness: 0.35 });
+    add({ mesh: MESH.pcbBackFace,  model: compose(0, 0, zPCB - 0.084), color: [1,1,1,1], tex: pcbBackTex,  metallic: 0.12, roughness: 0.35 });
+
+    // Chip 1: ESP32-S3-WROOM-1-N16R8 (Upper-Left Back, +Y Antenna)
+    add({ mesh: MESH.esp32Board, model: compose(-0.72, 1.72, zPCB - 0.13), color: [0.07,0.08,0.10,1], metallic: 0.1, roughness: 0.5 });
+    add({ mesh: MESH.esp32Can,   model: compose(-0.72, 1.32, zPCB - 0.25), color: [0.82,0.85,0.89,1], metallic: 0.88, roughness: 0.22 });
+    add({ mesh: MESH.esp32Label, model: compose(-0.72, 1.32, zPCB - 0.362), color: [1,1,1,1], tex: esp32S3Tex, metallic: 0.65, roughness: 0.24 });
+    add({ mesh: MESH.esp32Ant,   model: compose(-0.72, 2.66, zPCB - 0.16), color: [0.88,0.70,0.22,1], metallic: 0.9, roughness: 0.24 });
+
+    // Chip 2: QCC3040 / FSC-BT1036B (Right-Side Back, 90° Orthogonal Antenna)
+    add({ mesh: MESH.qccBoard, model: compose(1.06, 0.10, zPCB - 0.13), color: [0.07,0.12,0.20,1], metallic: 0.12, roughness: 0.48 });
+    add({ mesh: MESH.qccCan,   model: compose(0.96, 0.10, zPCB - 0.24), color: [0.76,0.84,0.92,1], metallic: 0.88, roughness: 0.22 });
+    add({ mesh: MESH.qccLabel, model: compose(0.96, 0.10, zPCB - 0.342), color: [1,1,1,1], tex: qccTex, metallic: 0.62, roughness: 0.25 });
+    add({ mesh: MESH.qccAnt,   model: compose(1.78, 0.10, zPCB - 0.16), color: [0.32,0.78,0.98,1], metallic: 0.88, roughness: 0.24 });
+
+    // Power, Audio & MX Hot-Swap Sockets (CPG151101S11) soldered on back PCB!
+    add({ mesh: MESH.icMed,    model: compose(-0.95, -0.35, zPCB - 0.13), color: [0.11,0.12,0.14,1], metallic: 0.15, roughness: 0.4 });
+    add({ mesh: MESH.inductor, model: compose(-0.95, -0.85, zPCB - 0.17), color: [0.22,0.24,0.27,1], metallic: 0.45, roughness: 0.45 });
+    add({ mesh: MESH.icMed,    model: compose(-0.22, -0.35, zPCB - 0.13), color: [0.11,0.12,0.14,1], metallic: 0.15, roughness: 0.4 });
+    add({ mesh: MESH.icSmall,  model: compose(-0.22, -0.88, zPCB - 0.12), color: [0.11,0.12,0.14,1], metallic: 0.15, roughness: 0.4 });
+    add({ mesh: MESH.jstConn,  model: compose(-1.18, -2.65, zPCB - 0.22), color: [0.94,0.94,0.91,1], metallic: 0.05, roughness: 0.45 });
+
+    // 3x Kailh MX Hot-Swap Sockets on Rear PCB directly behind the 3 switches!
+    const mxCoords = [
+      { x: 0.0,    y: -2.25, k: 0, stemCol: [0.95, 0.34, 0.10, 1] }, // K1 2U Orange Tactile
+      { x: -0.952, y: -0.345, k: 1, stemCol: [0.22, 0.72, 0.96, 1] }, // K2 1U Cyan (19.05mm pitch!)
+      { x:  0.952, y: -0.345, k: 2, stemCol: [0.22, 0.72, 0.96, 1] }  // K3 1U Cyan
+    ];
+    for (const mx of mxCoords) {
+      add({ mesh: MESH.hotswapSock, model: compose(mx.x, mx.y - 0.25, zPCB - 0.17), color: [0.14,0.15,0.18,1], metallic: 0.2, roughness: 0.45 });
+    }
+
+    // INMP441 MEMS Mic on Front Upper-Right
+    add({ mesh: MESH.micBody, model: compose(1.42, 2.25, zPCB + 0.14), color: [0.86,0.70,0.26,1], metallic: 0.85, roughness: 0.24 });
+
+    // Native USB-C Port (Bottom Edge) & Slide Power Switch (Top Edge)
+    add({ mesh: MESH.usbC,    model: compose(0.0, -3.16, zPCB), color: [0.76,0.79,0.83,1], metallic: 0.9, roughness: 0.2 });
+    add({ mesh: MESH.usbHole, model: compose(0.0, -3.45, zPCB), color: [0.06,0.07,0.09,1], metallic: 0.2, roughness: 0.8 });
+    add({ mesh: MESH.powerSw, model: compose(-0.35, 3.52, zPCB), color: [0.16,0.18,0.22,1], metallic: 0.35, roughness: 0.4 });
+
+    // Top-Right Compact Ø11.5mm EC11 Knurled Aluminum Knob
+    const kDip = state.knobPress * 0.12;
+    add({ mesh: MESH.ec11Base,   model: compose(1.30, 2.78, zPCB), color: [0.68,0.73,0.78,1], metallic: 0.85, roughness: 0.28 });
+    add({ mesh: MESH.ec11Shaft,  model: compose(1.30, 3.40 - kDip, zPCB, 0, state.knobAngle, 0), color: [0.80,0.82,0.85,1], metallic: 0.9, roughness: 0.2 });
+    add({ mesh: MESH.knobBody,   model: compose(1.30, 3.90 - kDip + e * 0.55, zPCB, 0, state.knobAngle, 0), color: preset.knobColor, metallic: 0.88, roughness: 0.22 });
+    add({ mesh: MESH.knobAccent, model: compose(1.30, 3.56 - kDip + e * 0.55, zPCB, 0, state.knobAngle, 0), color: preset.knobAccent, metallic: 0.55, roughness: 0.28 });
+    add({ mesh: MESH.knobCap,    model: compose(1.30, 4.26 - kDip + e * 0.55, zPCB, 0, state.knobAngle, 0), color: preset.knobColor, metallic: 0.92, roughness: 0.16 });
+
+    // -----------------------------------------------------------------------
+    // Layer B: 5-LED Diffused Bar + Authentic 3D Cherry MX Cross-Stem (`+`) Switches!
+    // -----------------------------------------------------------------------
+    const zLedPipe = shellIsTrans ? (0.82 + e * 1.15) : (zFrontShell + 0.36 - e * 0.40);
+    const langFlash = nowMs < state.langFlashUntil;
+    const langRgb = LANGS[state.langIdx].rgb;
+
+    for (let i = 0; i < 5; i++) {
+      const lx = -1.42 + i * 0.56;
+      let col = [0.22, 0.26, 0.32, 1], em = 0.08;
+      if (state.recording) {
+        if (state.recElapsed > i * 12) {
+          const warnFlash = state.recElapsed >= 50 ? (0.5 + 0.5 * Math.sin(t * 16.0)) : 1.0;
+          col = state.recElapsed >= 50 ? [1.0 * warnFlash, 0.16, 0.18, 1] : [1.0, 0.32, 0.14, 1];
+          em = 0.98;
+        }
+      } else if (langFlash) {
+        col = [langRgb[0], langRgb[1], langRgb[2], 1]; em = 0.96;
+      } else if (i < state.volumeLevel) {
+        col = [langRgb[0] * 0.92, langRgb[1] * 0.92, langRgb[2] * 0.92, 1]; em = 0.85;
+      }
+      add({ mesh: MESH.ledPipe, model: compose(lx, 1.25, zLedPipe), color: col, emissive: em, metallic: 0.05, roughness: 0.2 });
+    }
+    add({ mesh: MESH.modeLed, model: compose(1.48, 1.25, zLedPipe, Math.PI/2, 0, 0), color: state.btHeadphones ? [0.18,0.76,1.0,1] : [1.0,0.56,0.14,1], emissive: 0.96, metallic: 0.05, roughness: 0.2 });
+
+    // Authentic 3x Standard Cherry MX Switches with 3D `+` Cross Stems & 2U Stabilizer!
+    add({ mesh: MESH.mxStab2U, model: compose(0.0, -2.25, zSwitches + 0.05), color: [0.18, 0.20, 0.24, 1], metallic: 0.22, roughness: 0.42 });
+
+    for (const mx of mxCoords) {
+      const travel = state.keyPress[mx.k] * 0.28; // Authentic ~2.8-3.6mm MX travel!
+      // Translucent/smoke MX switch housing
+      add({ mesh: MESH.mxHousing, model: compose(mx.x, mx.y, zSwitches), color: [0.16, 0.18, 0.22, 1], metallic: 0.12, roughness: 0.38 });
+      // Crisp 3D `+` Cross-Stem protruding cleanly out of MX switch top!
+      add({ mesh: MESH.mxCrossStem, model: compose(mx.x, mx.y, zSwitches + 0.68 - travel), color: mx.stemCol, metallic: 0.06, roughness: 0.30 });
+
+      // North-facing SK6812MINI-E RGB LED on PCB shining through MX switch slot
+      let ledCol = [langRgb[0], langRgb[1], langRgb[2], 1];
+      if (mx.k === 0) {
+        const p = state.recording ? (0.62 + 0.38*Math.sin(t*10.0)) : 0.85;
+        ledCol = state.recording ? [1.0*p, 0.16, 0.20, 1] : [0.98, 0.46, 0.12, 1];
+      } else if (mx.k === 2) {
+        ledCol = state.btHeadphones ? [0.20, 0.78, 1.0, 1] : [0.24, 0.90, 0.48, 1];
+      }
+      add({ mesh: MESH.ledGlow, model: compose(mx.x, mx.y + 0.48, zPCB + 0.12), color: ledCol, emissive: 0.98, metallic: 0, roughness: 0.2 });
+    }
+
+    // Standard MX Cross-Stem Keycaps (1U + 1U + 2U, toggleable via "拔键帽看十字轴"!)
+    if (showKeycaps) {
+      add({ mesh: MESH.keyMX2U, model: compose(0.0,    -2.25,  zKeycaps - state.keyPress[0]*0.28), color: [1,1,1,1], tex: k1Tex, metallic: 0.04, roughness: 0.38 });
+      add({ mesh: MESH.keyMX1U, model: compose(-0.952, -0.345, zKeycaps - state.keyPress[1]*0.28), color: [1,1,1,1], tex: k2Tex, metallic: 0.06, roughness: 0.36 });
+      add({ mesh: MESH.keyMX1U, model: compose( 0.952, -0.345, zKeycaps - state.keyPress[2]*0.28), color: [1,1,1,1], tex: k3Tex, metallic: 0.06, roughness: 0.36 });
+    }
+
+    // -----------------------------------------------------------------------
+    // Layer C: Micro 1511 Cavity Speaker & 600mAh LiPo Battery
+    // -----------------------------------------------------------------------
+    add({ mesh: MESH.spkCavity, model: compose(-0.56, 2.25, zPowerAcous - 0.10), color: [0.13,0.15,0.18,1], metallic: 0.12, roughness: 0.48 });
+    add({ mesh: MESH.spkMesh,   model: compose(-0.56, 2.25, zPowerAcous + 0.08), color: [0.54,0.58,0.64,1], metallic: 0.75, roughness: 0.35 });
+
+    add({ mesh: MESH.battery,   model: compose(-0.15, -1.60, zPowerAcous - 0.16), color: [0.76,0.80,0.85,1], metallic: 0.72, roughness: 0.28 });
+    add({ mesh: MESH.batLabel,  model: compose(-0.15, -1.60, zPowerAcous - 0.39), color: [1,1,1,1], tex: batteryTex, metallic: 0.42, roughness: 0.32 });
+
+    add({ mesh: MESH.midGasket, model: compose(0, 0, zPCB), color: preset.gasketColor, metallic: 0.08, roughness: 0.42 });
+
+    // -----------------------------------------------------------------------
+    // Layer D: Top-Left Reinforced Lanyard Hole + Optional Woven Strap
+    // -----------------------------------------------------------------------
+    const lanX = -2.16, lanY = 3.46, zLan = zPCB - e * 0.45;
+    add({ mesh: MESH.lanyardBridge,   model: compose(lanX + 0.24, lanY - 0.24, zLan, 0, 0, Math.PI/4), color: preset.lugColor, metallic: preset.metallic, roughness: preset.roughness, fresnel: preset.fresnel }, shellIsTrans);
+    add({ mesh: MESH.lanyardOuterLug, model: compose(lanX, lanY, zLan), color: preset.lugColor, metallic: preset.metallic, roughness: preset.roughness, fresnel: preset.fresnel }, shellIsTrans);
+    add({ mesh: MESH.lanyardGrommet,  model: compose(lanX, lanY, zLan), color: preset.grommetColor, metallic: 0.85, roughness: 0.22 });
+
+    if (showStrap) {
+      add({ mesh: MESH.lanyardCord,  model: compose(lanX - 1.08, lanY + 1.28, zLan, 0.18, 0.32, 0.62), color: [0.94, 0.40, 0.12, 1.0], metallic: 0.06, roughness: 0.78 });
+      add({ mesh: MESH.lanyardClasp, model: compose(lanX - 0.44, lanY + 0.52, zLan + 0.02, 0.12, 0.2, 0.65), color: [0.16, 0.18, 0.22, 1.0], metallic: 0.65, roughness: 0.32 });
+    }
+
+    // -----------------------------------------------------------------------
+    // Layer E: Front & Rear Outer Shells
+    // -----------------------------------------------------------------------
+    const frontSurfaceZ = shellIsTrans ? (zFrontShell + 0.50) : (zFrontShell + 0.38);
+    const deckTex = preset.darkFrontLegend ? frontDeckDarkTex : frontDeckLightTex;
+    add({ mesh: MESH.frontDeckPlane, model: compose(0, 2.02, frontSurfaceZ), color: [1,1,1,0.94], tex: deckTex, emissive: preset.darkFrontLegend ? 0.05 : 0.18, metallic: 0.15, roughness: 0.45 }, true);
+    add({ mesh: MESH.micRing,        model: compose(1.42, 2.25, frontSurfaceZ - 0.02, Math.PI/2, 0, 0), color: [0.92,0.68,0.25,1], metallic: 0.9, roughness: 0.2 });
+
+    for (const [sx, sy] of [[-1.80, 2.92], [1.80, 2.92], [-1.80, -2.92], [1.80, -2.92]]) {
+      add({ mesh: MESH.screw, model: compose(sx, sy, zRearShell - 0.40, Math.PI/2, 0, 0), color: [0.82,0.85,0.88,1], metallic: 0.95, roughness: 0.18 });
+    }
+    const rearTxtCol = currentShellKey === 'retro' ? [0.16,0.18,0.22,0.90] : [1,1,1,0.88];
+    add({ mesh: MESH.rearPlateTxt, model: compose(0, 0.20, zRearShell - 0.48), color: rearTxtCol, tex: rearPlateTex, emissive: currentShellKey==='retro' ? 0.05 : 0.28, metallic: 0.15, roughness: 0.4 }, true);
+
+    add({ mesh: MESH.frontFrame, model: compose(0, 0, zFrontShell), color: preset.frameColor, metallic: preset.metallic, roughness: preset.roughness, fresnel: preset.fresnel }, shellIsTrans);
+    const fpZ = shellIsTrans ? (zFrontShell + 0.43) : (zFrontShell + 0.30);
+    add({ mesh: MESH.frontPlate, model: compose(0, 0, fpZ), color: preset.frontPlateColor, metallic: preset.metallic, roughness: preset.roughness, fresnel: preset.fresnel }, shellIsTrans);
+
+    add({ mesh: MESH.rearFrame, model: compose(0, 0, zRearShell), color: preset.frameColor, metallic: preset.metallic, roughness: preset.roughness, fresnel: preset.fresnel }, shellIsTrans);
+    add({ mesh: MESH.rearPlate, model: compose(0, 0, zRearShell - 0.39), color: preset.rearPlateColor, metallic: preset.metallic, roughness: preset.roughness, fresnel: preset.fresnel }, shellIsTrans);
+
+    // Pass 1: Opaque
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+    for (const it of opaque) drawItem(it, viewProj, eye);
+
+    // Pass 2: Sorted Transparent
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    trans.sort((a,b) => Math.hypot(b.model[12]-eye[0], b.model[13]-eye[1], b.model[14]-eye[2]) - Math.hypot(a.model[12]-eye[0], a.model[13]-eye[1], a.model[14]-eye[2]));
+    for (const it of trans) drawItem(it, viewProj, eye);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+
+    updateCallouts(viewProj, window.innerWidth, window.innerHeight);
+  }
+  requestAnimationFrame(render);
+
+  // =========================================================================
+  // 10. UI & Interaction Bindings
+  // =========================================================================
+  const toastEl = document.getElementById('voice-toast');
+  const toastText = document.getElementById('voice-toast-text');
+  let toastTimer = null;
+  function showVoiceCue(msg) {
+    toastText.textContent = msg; toastEl.style.opacity = '1';
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 2400);
+  }
+
+  const explodeSlider = document.getElementById('explode-slider');
+  const explodeVal = document.getElementById('explode-val');
+  explodeSlider.addEventListener('input', () => {
+    const v = Number(explodeSlider.value);
+    targetExplode = v / 100;
+    explodeVal.textContent = `${v}%`;
+  });
+
+  document.querySelectorAll('.shell-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentShellKey = btn.dataset.shell;
+      document.querySelectorAll('.shell-btn').forEach((b) => {
+        const active = b.dataset.shell === currentShellKey;
+        b.className = active
+          ? 'shell-btn active'
+          : 'shell-btn';
+      });
+    });
+  });
+
+  document.querySelectorAll('.view-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const v = VIEW_PRESETS[btn.dataset.view]; if (!v) return;
+      autoRotate = false; updateAutoRotateBtn();
+      cam.tYaw = v.yaw; cam.tPitch = v.pitch; cam.tDist = v.dist; cam.tPanX = v.panX; cam.tPanY = v.panY;
+      if (v.explode !== undefined) { targetExplode = v.explode; explodeSlider.value = Math.round(v.explode*100); explodeVal.textContent = `${explodeSlider.value}%`; }
+      document.querySelectorAll('.view-btn').forEach((b) => {
+        const active = b === btn;
+        b.className = active
+          ? 'view-btn active' + (b.classList.contains('desk-only') ? ' desk-only' : '')
+          : 'view-btn' + (b.classList.contains('desk-only') ? ' desk-only' : '');
+      });
+    });
+  });
+
+  const btnCallouts = document.getElementById('btn-callouts');
+  btnCallouts.addEventListener('click', () => { showCallouts = !showCallouts; btnCallouts.style.opacity = showCallouts ? '1' : '0.55'; });
+
+  const btnAuto = document.getElementById('btn-autorotate');
+  function updateAutoRotateBtn() {
+    btnAuto.className = autoRotate
+      ? 'icon-btn active'
+      : 'icon-btn';
+  }
+  btnAuto.addEventListener('click', () => { autoRotate = !autoRotate; updateAutoRotateBtn(); });
+
+  const btnKeycaps = document.getElementById('btn-keycaps');
+  btnKeycaps.addEventListener('click', () => {
+    showKeycaps = !showKeycaps;
+    btnKeycaps.textContent = showKeycaps ? '拔键帽看十字轴' : '装回标准键帽';
+    btnKeycaps.className = showKeycaps
+      ? 'sim-mini-btn'
+      : 'sim-mini-btn accent';
+    if (!showKeycaps) showVoiceCue('已拔下键帽：露出标准 MX 十字(+)轴芯与 2U 卫星轴');
+  });
+
+  const btnStrap = document.getElementById('btn-strap');
+  btnStrap.addEventListener('click', () => {
+    showStrap = !showStrap;
+    btnStrap.className = showStrap
+      ? 'sim-mini-btn active'
+      : 'sim-mini-btn';
+  });
+
+  const btnFs = document.getElementById('btn-fullscreen');
+  const fsEnter = document.getElementById('fs-icon-enter'), fsExit = document.getElementById('fs-icon-exit'), fsLabel = document.getElementById('fs-label');
+  function syncFs() {
+    const isFs = !!document.fullscreenElement;
+    fsEnter.classList.toggle('hidden', isFs); fsExit.classList.toggle('hidden', !isFs);
+    fsLabel.textContent = isFs ? '退出全屏' : '全屏';
+  }
+  btnFs.addEventListener('click', async () => {
+    try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); }
+    catch (err) { console.warn('Fullscreen API blocked:', err); }
+  });
+  document.addEventListener('fullscreenchange', syncFs);
+
+  const langBtnTxt = document.getElementById('lang-btn-txt');
+  const outBtnTxt = document.getElementById('out-btn-txt');
+  const recCounter = document.getElementById('rec-counter');
+
+  function triggerK1(active, autoStopped = false) {
+    if (active) {
+      state.recording = true; state.recStartMs = performance.now(); state.recElapsed = 0; state.keyTarget[0] = 1;
+      showVoiceCue('开始录音 (单条硬限 60s · Opus 24k)');
+    } else {
+      const dur = Math.max(1, Math.round(state.recElapsed));
+      state.recording = false; state.keyTarget[0] = 0;
+      simTimerEl.textContent = '00s / 60s'; simTimerEl.style.color = '#10b981';
+      state.recSlot = (state.recSlot % 20) + 1;
+      recCounter.textContent = `#${String(state.recSlot).padStart(2,'0')}/20`;
+      showVoiceCue(autoStopped ? `已达 60s 上限，自动保存至 #${state.recSlot}/20` : `已保存至 #${state.recSlot}/20 (${dur}s) · USB HID 已发送`);
+    }
+  }
+  function triggerK2() {
+    state.keyTarget[1] = 1;
+    state.langIdx = (state.langIdx + 1) % LANGS.length;
+    state.langFlashUntil = performance.now() + 1400;
+    langBtnTxt.textContent = `K2 语种: ${LANGS[state.langIdx].label}`;
+    showVoiceCue(LANGS[state.langIdx].speak);
+    setTimeout(() => { state.keyTarget[1] = 0; }, 160);
+  }
+  function triggerK3() {
+    state.keyTarget[2] = 1;
+    state.btHeadphones = !state.btHeadphones;
+    outBtnTxt.textContent = state.btHeadphones ? 'K3 通道: 蓝牙耳机' : 'K3 通道: 音腔外放';
+    showVoiceCue(state.btHeadphones ? 'QCC3040 已连接蓝牙耳机 (A2DP) · 功放静音' : '已切换 1511 微音腔扬声器 · BT芯片断电省电');
+    setTimeout(() => { state.keyTarget[2] = 0; }, 160);
+  }
+  function rotateKnob(dir) {
+    state.targetKnobAngle += dir * 0.55;
+    state.recSlot = ((state.recSlot - 1 + dir + 20) % 20) + 1;
+    state.volumeLevel = Math.max(1, Math.min(5, state.volumeLevel + (dir > 0 ? 1 : -1)));
+    recCounter.textContent = `#${String(state.recSlot).padStart(2,'0')}/20`;
+    showVoiceCue(`语音播报：“第 ${state.recSlot} 条语音” (音量 ${state.volumeLevel}/5)`);
+  }
+  function pressKnob() {
+    state.knobPressTarget = 1;
+    showVoiceCue('EC11 按压：切换 音量调节 ↔ 翻阅20条语音');
+    setTimeout(() => { state.knobPressTarget = 0; }, 170);
+  }
+
+  const k1Btn = document.getElementById('sim-k1');
+  k1Btn.addEventListener('pointerdown', () => triggerK1(true));
+  k1Btn.addEventListener('pointerup', () => { if (state.recording) triggerK1(false); });
+  k1Btn.addEventListener('pointerleave', () => { if (state.recording) triggerK1(false); });
+  document.getElementById('sim-k2').addEventListener('click', triggerK2);
+  document.getElementById('sim-k3').addEventListener('click', triggerK3);
+  document.getElementById('sim-knob-ccw').addEventListener('click', () => rotateKnob(-1));
+  document.getElementById('sim-knob-cw').addEventListener('click', () => rotateKnob(1));
+  document.getElementById('sim-knob-press').addEventListener('click', pressKnob);
+
+  window.addEventListener('keydown', (e) => { if (e.repeat) return; if (e.key==='1') triggerK1(true); if (e.key==='2') triggerK2(); if (e.key==='3') triggerK3(); });
+  window.addEventListener('keyup', (e) => { if (e.key==='1' && state.recording) triggerK1(false); });
+
+  if (lightMQ && lightMQ.addEventListener) {
+    lightMQ.addEventListener('change', (e) => { isLightTheme = e.matches; floorTex = createFloorTexture(isLightTheme); });
+  }
+})();
+</script>
+</body>
+</html>

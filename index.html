@@ -1067,10 +1067,10 @@
             </div>
             <div class="ledger-summary" aria-label="项目进度汇总">
               <span>总计 <strong>15</strong></span>
-              <span>已上线 <strong class="is-accent">4</strong></span>
+              <span>已上线 <strong class="is-accent">5</strong></span>
               <span>开发中 <strong>1</strong></span>
               <span>设计中 <strong>3</strong></span>
-              <span>规划中 <strong>7</strong></span>
+              <span>规划中 <strong>6</strong></span>
             </div>
           </div>
         </div>
@@ -1152,7 +1152,7 @@
           <div class="filter-tabs" id="catFilters" role="tablist" aria-label="按用途筛选项目"></div>
           <button class="live-only-btn" type="button" id="liveOnlyBtn" aria-pressed="false">
             <span class="live-only-dot" aria-hidden="true"></span>
-            只看已上线 (4)
+            只看已上线 (5)
           </button>
         </div>
 
@@ -1298,10 +1298,15 @@
               ]
             },
             {
-              name: '办公室 NAS',
-              status: 'plan',
-              statusLabel: '规划中',
-              desc: '团队文件同步与版本管理，同时存放影音资料。'
+              name: '树莓派 5 私有云 NAS',
+              status: 'live',
+              statusLabel: '已上线',
+              desc: '树莓派 5 + 256GB NVMe HAT + Ubuntu + CasaOS / Docker，通过 Cloudflare Tunnel 实现全域名 HTTPS 远程访问：集成主页导航、IPTV 影院、Immich 私有相册、Navidrome 无损音乐、RomM 复古游戏厅、OwnTracks 定位（邮箱验证）、Wallos 订阅、PairDrop 互传与 RTL-SDR 上海实时航空雷达。',
+              links: [
+                { label: '导航主页', href: 'https://home.huwenhou.com', primary: true, external: true },
+                { label: '航空雷达', href: 'https://radar.huwenhou.com', external: true },
+                { label: 'CasaOS', href: 'https://nas.huwenhou.com', external: true }
+              ]
             }
           ]
         },
